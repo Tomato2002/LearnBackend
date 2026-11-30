@@ -6,7 +6,9 @@
     "price": 300,
     "rewardItemId": "potion_exp_small",
     "rewardQuantity": 5,
-    "dailyLimit": 3
+    "dailyLimit": 3,
+    "unlockCondition": null,
+    "unlockHint": null
   },
   {
     "id": "shop_stone_pack",
@@ -15,7 +17,9 @@
     "price": 400,
     "rewardItemId": "stone_enhance",
     "rewardQuantity": 5,
-    "dailyLimit": 3
+    "dailyLimit": 3,
+    "unlockCondition": null,
+    "unlockHint": null
   },
   {
     "id": "shop_armor_knight",
@@ -24,6 +28,19 @@
     "price": 150,
     "rewardItemId": "armor_knight",
     "rewardQuantity": 1,
-    "dailyLimit": 1
+    "dailyLimit": 1,
+    "unlockCondition": null,
+    "unlockHint": null
+  },
+  {
+    "id": "shop_guild_ring_flame",
+    "name": "Nhẫn Lửa Phượng Hoàng (Đặc Quyền Bang 5★)",
+    "currencyType": "Gems",
+    "price": 350,
+    "rewardItemId": "ring_flame",
+    "rewardQuantity": 1,
+    "dailyLimit": 1,
+    "unlockCondition": "player.level >= 2 && guild.joined",
+    "unlockHint": "Đạt Cấp 2 và gia nhập Bang Hội"
   }
 ]

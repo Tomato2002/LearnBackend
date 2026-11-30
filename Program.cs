@@ -175,7 +175,8 @@ builder.Services.AddScoped<IGameEventHandler<StageClearedEvent>, QuestEventHandl
 builder.Services.AddScoped<IGameEventHandler<GachaSummonedEvent>, QuestEventHandlers>();
 builder.Services.AddScoped<IGameEventHandler<ShopPurchasedEvent>, QuestEventHandlers>();
 
-// 7. Combat Engine + Sandboxed Lua Skill Runner (MoonSharp VM Object Pool)
+// 7. Combat Engine v2 (Stage 5A: Hookable CombatPipelines + NumericStatSheet + MoonSharp VM Object Pool)
+builder.Services.AddSingleton(_ => CombatPipelines.CreateDefault());
 builder.Services.AddSingleton<LuaSkillRunner>();
 builder.Services.AddSingleton<TurnBasedCombatEngine>();
 

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
+using LearnBackend.Common.Numeric;
 using LearnBackend.Modules.Battle.DTOs;
 using MoonSharp.Interpreter;
 
@@ -7,7 +8,7 @@ namespace LearnBackend.Modules.Battle.Engine;
 
 /// <summary>
 /// Proxy chỉ đọc bọc quanh CombatUnit để truyền an toàn vào môi trường Lua.
-/// Lua chỉ được đọc chỉ số, mọi thay đổi HP đều phải đi qua hàm của LuaBattleContext (C# kiểm soát).
+/// Lua chỉ được đọc chỉ số động (từ NumericStatSheet) & trạng thái Buff; mọi tác động đều đi qua LuaBattleContext.
 /// </summary>
 public sealed class LuaUnitProxy(CombatUnit unit)
 {
@@ -20,11 +21,15 @@ public sealed class LuaUnitProxy(CombatUnit unit)
     public int atk => unit.Atk;
     public int def => unit.Def;
     public int speed => unit.Speed;
+    public int shield => unit.TotalShield;
+
+    public bool has_buff(string buffId) => unit.HasBuff(buffId);
 }
 
 /// <summary>
-/// Bộ API Sandbox mà C# cung cấp cho file script .lua gọi trong hàm on_cast(ctx).
-/// Mọi phép tính phòng thủ, giới hạn máu và RNG theo Seed đều do C# kiểm soát 100%.
+/// Bộ API Sandbox mà C# cung cấp cho file script .lua gọi trong hàm on_cast(ctx) (Stage 5A):
+/// - Mọi sát thương đi qua CombatPipelines.Damage (Invulnerable -> Armor -> Shield -> HP -> BeforeDeath/Revive -> Thorns).
+/// - Hỗ trợ gắn Shield, Stat Buff/Debuff (NumericStatSheet) và Status (Burn, Regen, Stun, Silence, Revive, Thorns).
 /// </summary>
 public sealed class LuaBattleContext(
     int round,
@@ -32,8 +37,10 @@ public sealed class LuaBattleContext(
     CombatUnit caster,
     CombatUnit primaryTarget,
     List<CombatUnit> allies,
+    List<CombatUnit> opponents,
     Random seededRng,
-    List<BattleTurnLogDto> logs)
+    List<BattleTurnLogDto> logs,
+    CombatPipelines pipelines)
 {
     public LuaUnitProxy get_caster() => new(caster);
 
@@ -48,6 +55,12 @@ public sealed class LuaBattleContext(
         return new LuaUnitProxy(lowest);
     }
 
+    public List<LuaUnitProxy> get_all_allies()
+        => allies.Where(a => a.IsAlive).Select(static a => new LuaUnitProxy(a)).ToList();
+
+    public List<LuaUnitProxy> get_all_enemies()
+        => opponents.Where(e => e.IsAlive).Select(static e => new LuaUnitProxy(e)).ToList();
+
     public int random_int(int minInclusive, int maxInclusive)
     {
         if (maxInclusive < minInclusive) (minInclusive, maxInclusive) = (maxInclusive, minInclusive);
@@ -57,30 +70,27 @@ public sealed class LuaBattleContext(
     public int deal_damage(LuaUnitProxy targetProxy, int rawPower, string label)
     {
         var target = targetProxy.Inner;
-        var mitigation = 100.0 / (100.0 + Math.Max(0, target.Def));
-        var finalDamage = Math.Max(1, (int)Math.Round(rawPower * mitigation));
+        if (!target.IsAlive) return 0;
 
-        target.Hp = Math.Max(0, target.Hp - finalDamage);
+        var msg = new DamageMessage(
+            round: round,
+            attacker: caster,
+            target: target,
+            skillId: skillId,
+            skillLabel: label,
+            rawPower: rawPower,
+            logs: logs,
+            beforeDeathPipeline: pipelines.BeforeDeath);
 
-        logs.Add(new BattleTurnLogDto(
-            Round: round,
-            ActorName: caster.Name,
-            ActorSide: caster.Side,
-            SkillId: skillId,
-            SkillLabel: label,
-            ActionType: "Damage",
-            TargetName: target.Name,
-            Amount: finalDamage,
-            TargetHpAfter: target.Hp,
-            TargetMaxHp: target.MaxHp,
-            TargetDefeated: !target.IsAlive));
-
-        return finalDamage;
+        pipelines.Damage.Process(msg);
+        return msg.FinalHpDamage;
     }
 
     public int heal(LuaUnitProxy targetProxy, int amount, string label)
     {
         var target = targetProxy.Inner;
+        if (!target.IsAlive) return 0;
+
         var safeAmount = Math.Max(1, amount);
         var before = target.Hp;
         target.Hp = Math.Min(target.MaxHp, target.Hp + safeAmount);
@@ -100,6 +110,137 @@ public sealed class LuaBattleContext(
             TargetDefeated: false));
 
         return actualHeal;
+    }
+
+    public void add_shield(LuaUnitProxy targetProxy, int shieldAmount, int durationRounds, string buffId, string label)
+    {
+        var target = targetProxy.Inner;
+        if (!target.IsAlive) return;
+
+        var safeShield = Math.Max(1, shieldAmount);
+        var safeDuration = Math.Clamp(durationRounds, 1, 10);
+
+        target.ApplyBuff(new CombatBuff
+        {
+            BuffId = buffId,
+            Label = label,
+            Kind = CombatBuffKind.Shield,
+            ShieldAmount = safeShield,
+            RemainingDuration = safeDuration,
+            CasterName = caster.Name,
+            CasterSide = caster.Side,
+            SourceSkillId = skillId
+        });
+
+        logs.Add(new BattleTurnLogDto(
+            Round: round,
+            ActorName: caster.Name,
+            ActorSide: caster.Side,
+            SkillId: skillId,
+            SkillLabel: label,
+            ActionType: "Buff",
+            TargetName: target.Name,
+            Amount: safeShield,
+            TargetHpAfter: target.Hp,
+            TargetMaxHp: target.MaxHp,
+            TargetDefeated: false));
+    }
+
+    /// <summary>
+    /// Gắn Buff/Debuff thay đổi chỉ số theo % (Basis Points: +2000 = +20%, -2000 = -20%) vào NumericStatSheet.
+    /// </summary>
+    public void add_stat_buff(LuaUnitProxy targetProxy, string statName, int pctBp, int durationRounds, string buffId, string label)
+    {
+        var target = targetProxy.Inner;
+        if (!target.IsAlive || pctBp == 0) return;
+
+        var statType = statName.Trim().ToLowerInvariant() switch
+        {
+            "max_hp" or "maxhp" or "hp" => StatType.MaxHp,
+            "atk" or "attack" => StatType.Atk,
+            "def" or "defense" => StatType.Def,
+            "speed" or "spd" => StatType.Speed,
+            _ => throw new InvalidOperationException($"Stat '{statName}' không hợp lệ trong Lua script '{skillId}'.")
+        };
+
+        var clampedBp = Math.Clamp(pctBp, -8_000, 30_000);
+        var safeDuration = Math.Clamp(durationRounds, 1, 10);
+
+        target.ApplyBuff(new CombatBuff
+        {
+            BuffId = buffId,
+            Label = label,
+            Kind = CombatBuffKind.StatModifier,
+            TargetStat = statType,
+            StatPctBp = clampedBp,
+            RemainingDuration = safeDuration,
+            CasterName = caster.Name,
+            CasterSide = caster.Side,
+            SourceSkillId = skillId
+        });
+
+        logs.Add(new BattleTurnLogDto(
+            Round: round,
+            ActorName: caster.Name,
+            ActorSide: caster.Side,
+            SkillId: skillId,
+            SkillLabel: label,
+            ActionType: clampedBp >= 0 ? "Buff" : "Debuff",
+            TargetName: target.Name,
+            Amount: Math.Abs(clampedBp) / 100, // Hiển thị % trực quan (vd: 2000 bp -> 20%)
+            TargetHpAfter: target.Hp,
+            TargetMaxHp: target.MaxHp,
+            TargetDefeated: false));
+    }
+
+    /// <summary>
+    /// Gắn hiệu ứng trạng thái đặc biệt: "burn", "regen", "stun", "silence", "revive", "thorns", "invulnerable".
+    /// </summary>
+    public void add_status(LuaUnitProxy targetProxy, string kind, int value, int durationTurns, string buffId, string label)
+    {
+        var target = targetProxy.Inner;
+        if (!target.IsAlive) return;
+
+        var safeDuration = Math.Clamp(durationTurns, 1, 10);
+        var normalized = kind.Trim().ToLowerInvariant();
+
+        var (buffKind, subType, safeVal, actionType) = normalized switch
+        {
+            "burn" or "poison" or "dot" => (CombatBuffKind.DamageOverTime, string.Empty, Math.Max(1, value), "Debuff"),
+            "regen" or "hot" => (CombatBuffKind.HealOverTime, string.Empty, Math.Max(1, value), "Buff"),
+            "stun" or "freeze" => (CombatBuffKind.CrowdControl, "stun", 0, "Debuff"),
+            "silence" => (CombatBuffKind.CrowdControl, "silence", 0, "Debuff"),
+            "revive" => (CombatBuffKind.Revive, string.Empty, Math.Clamp(value, 500, 10_000), "Buff"),
+            "thorns" => (CombatBuffKind.Thorns, string.Empty, Math.Clamp(value, 100, 10_000), "Buff"),
+            "invulnerable" => (CombatBuffKind.Invulnerable, string.Empty, 0, "Buff"),
+            _ => throw new InvalidOperationException($"Loại status '{kind}' không hợp lệ trong Lua script '{skillId}'.")
+        };
+
+        target.ApplyBuff(new CombatBuff
+        {
+            BuffId = buffId,
+            Label = label,
+            Kind = buffKind,
+            ControlSubType = subType,
+            EffectValue = safeVal,
+            RemainingDuration = safeDuration,
+            CasterName = caster.Name,
+            CasterSide = caster.Side,
+            SourceSkillId = skillId
+        });
+
+        logs.Add(new BattleTurnLogDto(
+            Round: round,
+            ActorName: caster.Name,
+            ActorSide: caster.Side,
+            SkillId: skillId,
+            SkillLabel: label,
+            ActionType: actionType,
+            TargetName: target.Name,
+            Amount: safeVal,
+            TargetHpAfter: target.Hp,
+            TargetMaxHp: target.MaxHp,
+            TargetDefeated: false));
     }
 }
 

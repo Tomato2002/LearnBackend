@@ -15,12 +15,26 @@ public sealed record BattleTurnLogDto(
     string ActorSide,      // "Hero" | "Enemy"
     string SkillId,
     string SkillLabel,
-    string ActionType,     // "Damage" | "Heal"
+    string ActionType,     // "Damage" | "Heal" | "Shield" | "Buff" | "Debuff" | "Control" | "Revive"
     string TargetName,
     int Amount,
     int TargetHpAfter,
     int TargetMaxHp,
     bool TargetDefeated);
+
+public sealed record StageStatusDto(
+    string Id,
+    string Name,
+    int StaminaCost,
+    int RecommendedLevel,
+    int ExpReward,
+    long GoldReward,
+    bool IsUnlocked,
+    bool IsCleared,
+    string? UnlockCondition,
+    string? UnlockHint,
+    List<string> EnemyIds,
+    List<Modules.MasterData.Models.StageDropEntry> DropTable);
 
 public sealed record DroppedItemDto(
     string ItemId,

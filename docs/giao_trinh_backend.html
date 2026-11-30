@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giáo Trình Game Backend Toàn Tập (12 Chương Chuyên Sâu) — LearnBackend</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0f172a;
+      --content: #0b1220;
+      --card: #162033;
+      --sidebar: #111a2c;
+      --card-border: #26344d;
+      --border: #26344d;
+      --foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --code-foreground: #e2e8f0;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --accent: #38bdf8;
+      --link: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #fb7185;
+    }
+    .tint-primary { background-color: color-mix(in srgb, var(--primary) 13%, transparent); }
+    .tint-success { background-color: color-mix(in srgb, var(--success) 14%, transparent); }
+    .tint-warning { background-color: color-mix(in srgb, var(--warning) 15%, transparent); }
+    .tint-error   { background-color: color-mix(in srgb, var(--error) 14%, transparent); }
+    .border-primary-soft { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+    .border-success-soft { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+    .border-warning-soft { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); }
+    .border-error-soft   { border-color: color-mix(in srgb, var(--error) 45%, var(--border)); }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto flex flex-col lg:flex-row min-h-full">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-full lg:w-80 shrink-0 bg-[var(--sidebar)] border-b lg:border-b-0 lg:border-r border-[var(--border)] p-4 space-y-4">
+      <div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tint-primary text-[var(--primary)] mb-2">
+          📚 Sách Giáo Khoa Thực Chiến (12 Chương)
+        </div>
+        <h1 class="text-base font-bold leading-snug">Giáo Trình Game Backend Toàn Tập Cho Người Mới</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">Đi từ số 0 (HTTP, JSON, SQL, Async, DI) đến 10.000+ CCU & Gameplay Engine trên <span class="font-mono text-[var(--code-foreground)]">LearnBackend</span>.</p>
+      </div>
+
+      <!-- Progress & Quiz Score -->
+      <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium">Tiến độ hoàn thành</span>
+          <span id="progressLabel" class="font-mono font-semibold text-[var(--primary)]">0 / 12 chương</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
+          <div id="progressBar" class="h-2 rounded-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-0.5">
+          <span>Điểm câu hỏi ôn tập:</span>
+          <span id="quizScoreLabel" class="font-mono font-semibold text-[var(--success)]">0 câu đúng</span>
+        </div>
+      </div>
+
+      <!-- Filter Chapters -->
+      <div>
+        <input id="chapterSearch" type="text" oninput="renderSidebarNav()" placeholder="🔍 Tìm chương (vd: JWT, SQL, Redis, Lua...)" class="w-full px-3 py-1.5 rounded-lg text-xs bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav id="chapterNav" class="space-y-1"></nav>
+
+      <!-- Study Guide Box -->
+      <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] space-y-1.5">
+        <div class="font-semibold text-[var(--foreground)]">🧭 Cấu trúc chuẩn mỗi chương</div>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Nền tảng từ số 0:</strong> Giải thích khái niệm & từ khóa C#.</li>
+          <li><strong>Luồng End-to-End:</strong> Soi gói tin JSON & câu lệnh SQL ngầm.</li>
+          <li><strong>Mổ xẻ Code thật:</strong> Giải thích từng dòng.</li>
+          <li><strong>Bẫy người mới:</strong> Các lỗi làm sập hoặc lộ lỗ hổng.</li>
+          <li><strong>Lab & Trắc nghiệm:</strong> Tự bấm thử & chấm điểm ngay.</li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 space-y-6">
+
+      <!-- Chapter Top Header -->
+      <div id="chapterHeader" class="p-5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="chapterBadge" class="px-2.5 py-0.5 rounded text-xs font-semibold tint-primary text-[var(--primary)]">Chương 01</span>
+            <span id="chapterTime" class="text-xs text-[var(--muted-foreground)]">⏱️ Thời lượng đọc: ~20 phút</span>
+          </div>
+          <h2 id="chapterTitle" class="text-xl font-bold leading-snug"></h2>
+          <p id="chapterSubtitle" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+        </div>
+        <button id="toggleDoneBtn" onclick="toggleCurrentDone()" class="shrink-0 px-4 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 transition cursor-pointer">
+          ⬜ Đánh dấu Đã học xong
+        </button>
+      </div>
+
+      <!-- Dynamic Chapter Body -->
+      <div id="chapterBody" class="space-y-6"></div>
+
+      <!-- Bottom Navigation -->
+      <div class="pt-4 border-t border-[var(--border)] flex items-center justify-between gap-3">
+        <button id="prevBtn" onclick="stepChapter(-1)" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+          ← Chương trước
+        </button>
+        <button onclick="toggleCurrentDone()" class="px-4 py-2.5 rounded-lg text-xs font-semibold tint-success text-[var(--success)] border border-success-soft hover:opacity-90 transition cursor-pointer">
+          ✓ Đánh dấu Hoàn thành chương này
+        </button>
+        <button id="nextBtn" onclick="stepChapter(1)" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          Chương tiếp theo →
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const DONE_KEY = 'learnbackend_masterclass_done_v2';
+    const QUIZ_KEY = 'learnbackend_masterclass_quiz_v2';
+    let completedSet = new Set();
+    let solvedQuizzes = {};
+
+    try {
+      const s1 = JSON.parse(localStorage.getItem(DONE_KEY) || '[]');
+      if (Array.isArray(s1)) completedSet = new Set(s1);
+      const s2 = JSON.parse(localStorage.getItem(QUIZ_KEY) || '{}');
+      if (s2 && typeof s2 === 'object') solvedQuizzes = s2;
+    } catch {}
+
+    const codeStore = [];
+    const quizRegistry = {};
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copySnippet(idx, btnEl) {
+      const raw = codeStore[idx] || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(raw).catch(() => {});
+      }
+      const old = btnEl.textContent;
+      btnEl.textContent = '✅ Đã chép';
+      setTimeout(() => { btnEl.textContent = old; }, 1200);
+    }
+
+    function fileTag(path) {
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono bg-[var(--secondary)] text-[var(--code-foreground)] border border-[var(--border)]">📄 ${escapeHtml(path)}</span>`;
+    }
+
+    function kw(term) {
+      return `<code class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--code-foreground)] font-mono text-xs">${escapeHtml(term)}</code>`;
+    }
+
+    function card(title, icon, bodyHtml) {
+      return `
+        <section class="p-5 rounded-xl bg-[var(--card)] border border-[var(--card-border)] space-y-4">
+          <h3 class="text-base font-bold flex items-center gap-2 pb-2 border-b border-[var(--border)]">
+            <span>${icon}</span>
+            <span>${title}</span>
+          </h3>
+          <div class="text-sm leading-relaxed space-y-3.5">${bodyHtml}</div>
+        </section>
+      `;
+    }
+
+    function codeBlock(file, lang, rawCode, lineNotes = []) {
+      const idx = codeStore.length;
+      codeStore.push(rawCode);
+      const notesHtml = lineNotes.length
+        ? `<div class="px-4 py-3 bg-[var(--card)] border-t border-[var(--border)] text-xs space-y-1.5">
+            <div class="font-bold text-[var(--foreground)]">🔍 Giải thích từng ý cho người mới:</div>
+            <ul class="list-disc pl-5 space-y-1 text-[var(--muted-foreground)]">
+              ${lineNotes.map(n => `<li>${n}</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+      return `
+        <div class="rounded-lg border border-[var(--border)] overflow-hidden">
+          <div class="px-3.5 py-2 bg-[var(--secondary)] border-b border-[var(--border)] text-xs font-mono text-[var(--muted-foreground)] flex items-center justify-between gap-2">
+            <span class="truncate font-semibold text-[var(--foreground)]">📄 ${escapeHtml(file)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span>${escapeHtml(lang)}</span>
+              <button onclick="copySnippet(${idx}, this)" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">📋 Copy</button>
+            </div>
+          </div>
+          <pre class="p-3.5 bg-[var(--content)] text-xs font-mono text-[var(--code-foreground)] leading-relaxed m-0">${escapeHtml(rawCode)}</pre>
+          ${notesHtml}
+        </div>
+      `;
+    }
+
+    function pitfallBox(items) {
+      return `
+        <div class="p-4 rounded-xl border border-error-soft tint-error space-y-2.5 text-xs">
+          <div class="font-bold text-sm text-[var(--error)] flex items-center gap-1.5">⚠️ Các bẫy chết người mà người mới rất hay mắc phải</div>
+          <ul class="list-disc pl-5 space-y-2 text-[var(--foreground)] leading-relaxed">
+            ${items.map(i => `<li>${i}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    function conceptTable(headers, rows) {
+      return `
+        <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[var(--secondary)] border-b border-[var(--border)]">
+                ${headers.map(h => `<th class="p-2.5 font-bold text-[var(--foreground)]">${h}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)] bg-[var(--content)]">
+              ${rows.map(r => `<tr>${r.map((cell, ci) => `<td class="p-2.5 align-top ${ci === 0 ? 'font-semibold whitespace-nowrap' : 'text-[var(--muted-foreground)]'}">${cell}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function quizSection(chapterId, questions) {
+      questions.forEach((q, idx) => {
+        quizRegistry[`${chapterId}_q${idx}`] = q;
+      });
+      return card('Bài Tập Trắc Nghiệm Tự Kiểm Tra Cuối Chương', '📝', `
+        <p class="text-xs text-[var(--muted-foreground)]">Hãy bấm chọn đáp án bạn nghĩ là đúng nhất — hệ thống sẽ giải thích ngay tại sao đúng/sai:</p>
+        <div class="space-y-4">
+          ${questions.map((q, idx) => {
+            const qKey = `${chapterId}_q${idx}`;
+            return `
+              <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2.5 text-xs">
+                <div class="font-bold text-sm">${idx + 1}. ${q.question}</div>
+                <div id="opts_${qKey}" class="space-y-1.5">
+                  ${q.options.map((opt, oIdx) => `
+                    <button onclick="answerQuiz('${qKey}', ${oIdx})" class="w-full text-left px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer flex items-start gap-2">
+                      <span class="font-mono font-bold text-[var(--primary)]">${String.fromCharCode(65 + oIdx)}.</span>
+                      <span>${opt}</span>
+                    </button>
+                  `).join('')}
+                </div>
+                <div id="exp_${qKey}" class="hidden p-3 rounded-lg text-xs leading-relaxed"></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `);
+    }
+
+    function answerQuiz(qKey, chosenIdx) {
+      const q = quizRegistry[qKey];
+      if (!q) return;
+      const isCorrect = chosenIdx === q.correct;
+      if (isCorrect) {
+        solvedQuizzes[qKey] = true;
+        try { localStorage.setItem(QUIZ_KEY, JSON.stringify(solvedQuizzes)); } catch {}
+        updateProgressUI();
+      }
+      const expEl = document.getElementById(`exp_${qKey}`);
+      expEl.classList.remove('hidden');
+      if (isCorrect) {
+        expEl.className = 'p-3 rounded-lg text-xs leading-relaxed tint-success border border-success-soft text-[var(--foreground)]';
+        expEl.innerHTML = `<strong class="text-[var(--success)]">✅ Chính xác!</strong> ${q.explanation}`;
+      } else {
+        expEl.className = 'p-3 rounded-lg text-xs leading-relaxed tint-error border border-error-soft text-[var(--foreground)]';
+        expEl.innerHTML = `<strong class="text-[var(--error)]">❌ Chưa đúng rồi!</strong> Hãy thử suy nghĩ lại gợi ý này: ${q.explanation}`;
+      }
+    }
+
+    // =========================================================================
+    // CHƯƠNG 01: HTTP, JSON, REST API & SERVER-AUTHORITATIVE
+    // =========================================================================
+    function renderCh01(el) {
+      el.innerHTML = `
+        ${card('1. Kiến thức nền tảng từ con số 0: Client, Server, HTTP & JSON là gì?', '🌐', `
+          <p>Nếu coi một tựa game online như một <strong>nhà hàng</strong>:</p>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs text-[var(--muted-foreground)]">
+            <li><strong class="text-[var(--foreground)]">Client (Máy khách — Điện thoại Unity hoặc trình duyệt Web ${fileTag('wwwroot/index.html')}):</strong> Là thực khách ngồi ở bàn ăn. Thực khách chỉ có tờ thực đơn và gọi món, tuyệt đối không được tự ý chạy vào két sắt nhà hàng lấy tiền thối!</li>
+            <li><strong class="text-[var(--foreground)]">Backend Server (Máy chủ — Toàn bộ dự án C# này):</strong> Là khu bếp + quầy thu ngân khóa kín. Mọi việc kiểm tra ví tiền, nấu món ăn (tính sát thương), xuất hóa đơn đều diễn ra ở đây.</li>
+            <li><strong class="text-[var(--foreground)]">Giao thức HTTP & định dạng JSON:</strong> Là "tờ giấy gọi món" chuẩn quốc tế để Client và Server nói chuyện với nhau qua Internet, bất kể Client viết bằng Unity C#, JavaScript hay Swift.</li>
+          </ul>
+
+          <div class="font-semibold text-xs pt-1">Cấu tạo 1 gói tin HTTP Request gửi từ máy người chơi lên Server gồm đúng 4 mảnh:</div>
+          ${conceptTable(
+            ['Thành phần HTTP', 'Ví dụ thực tế trong LearnBackend', 'Ý nghĩa dễ hiểu'],
+            [
+              ['1. Method (Động từ)', '<code>GET</code> (chỉ xem) hoặc <code>POST</code> (thay đổi dữ liệu)', 'Cho Server biết bạn chỉ muốn đọc thông tin hay muốn thực hiện hành động trừ tiền/đánh ải.'],
+              ['2. URL / Path (Địa chỉ)', '<code>/api/battle/run</code> hoặc <code>/api/shop/buy</code>', 'Số phòng ban bạn muốn gõ cửa (BattleController hay ShopController).'],
+              ['3. Headers (Phong bì)', '<code>Authorization: Bearer eyJhbG...</code><br/><code>X-Idempotency-Key: 9f1c...</code>', 'Thông tin đính kèm ngoài vỏ phong bì: Thẻ căn cước JWT, Mã chống bấm đúp, Định dạng dữ liệu.'],
+              ['4. Body (Ruột thư JSON)', '<code>{ "stageId": "stage_1_1" }</code>', 'Nội dung chi tiết gửi kèm (chỉ có ở <code>POST</code>/<code>PUT</code>; lệnh <code>GET</code> không có Body).']
+            ]
+          )}
+
+          <div class="font-semibold text-xs pt-1">Bảng 7 Mã Trạng Thái HTTP (Status Codes) xuất hiện xuyên suốt dự án:</div>
+          ${conceptTable(
+            ['Mã số', 'Tên chuẩn', 'Khi nào LearnBackend trả về mã này?'],
+            [
+              ['<span class="text-[var(--success)] font-mono">200 OK</span>', 'Thành công', 'Đăng nhập đúng, mua đồ thành công, đánh ải xong (dù trận đấu thắng hay thua thì API vẫn chạy thành công 200!).'],
+              ['<span class="text-[var(--warning)] font-mono">400 Bad Request</span>', 'Yêu cầu sai luật', 'Không đủ Vàng (<code>INSUFFICIENT_GOLD</code>), hết lượt mua hôm nay (<code>DAILY_LIMIT_EXCEEDED</code>), thiếu Stamina.'],
+              ['<span class="text-[var(--error)] font-mono">401 Unauthorized</span>', 'Chưa đăng nhập', 'Quên gửi thẻ JWT, thẻ hết hạn, hoặc sai mật khẩu (<code>INVALID_CREDENTIALS</code>).'],
+              ['<span class="text-[var(--error)] font-mono">403 Forbidden</span>', 'Biết bạn là ai nhưng cấm vào', 'Đã đăng nhập nhưng bấm vào ải Boss khi chưa đủ điều kiện mở khóa (<code>STAGE_LOCKED</code>).'],
+              ['<span class="text-[var(--warning)] font-mono">404 Not Found</span>', 'Không tìm thấy', 'Gửi mã ải không tồn tại (<code>STAGE_NOT_FOUND</code>) hoặc mã Hero không thuộc sở hữu của bạn.'],
+              ['<span class="text-[var(--warning)] font-mono">409 Conflict</span>', 'Xung đột dữ liệu', 'Đăng ký trùng tên tài khoản (<code>DUPLICATE_USERNAME</code>) hoặc tài khoản đang bận xử lý lệnh khác (<code>PLAYER_BUSY</code>).'],
+              ['<span class="text-[var(--error)] font-mono">429 / 500</span>', 'Quá tải / Lỗi hệ thống', '<code>429</code>: Bắn quá 120 request/phút. <code>500</code>: Lỗi code bất ngờ (đã được lưới <code>ExceptionHandlingMiddleware</code> bắt gọn).']
+            ]
+          )}
+        `)}
+
+        ${card('2. Khuôn trả lời chuẩn ApiResponse<T> & Cơ chế ném lỗi GameException', '📦', `
+          <p class="text-xs text-[var(--muted-foreground)]">Nếu mỗi API trả về một kiểu JSON lộn xộn, lập trình viên Unity/Frontend sẽ phát điên khi ghép nối. Vì vậy, <strong>100% API trong LearnBackend</strong> đều bọc kết quả trong chiếc vỏ phong bì thống nhất ${fileTag('Common/DTOs/ApiResponse.cs')}:</p>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${codeBlock('Common/DTOs/ApiResponse.cs', 'C#',
+`public sealed record ApiError(string Code, string Message);
+
+public sealed record ApiResponse<T>(
+    bool Success,
+    T? Data,
+    ApiError? Error,
+    DateTime ServerTimeUtc)
+{
+    public static ApiResponse<T> Ok(T data) =>
+        new(true, data, null, DateTime.UtcNow);
+}
+
+public static class ApiResponse
+{
+    public static ApiResponse<object?> Ok(object? data = null) =>
+        new(true, data, null, DateTime.UtcNow);
+
+    public static ApiResponse<object?> Fail(string code, string message) =>
+        new(false, null, new ApiError(code, message), DateTime.UtcNow);
+}`, [
+              '<code>sealed record</code>: Kiểu dữ liệu bất biến (tạo xong không ai sửa trộm được), tự sinh sẵn hàm so sánh bằng giá trị.',
+              '<code>ServerTimeUtc</code>: Luôn đính kèm giờ chuẩn của Server để đồng hồ đếm ngược trên máy người chơi tự đồng bộ theo Server (chống trò chỉnh đồng hồ điện thoại tăng tốc hồi Stamina!).'
+            ])}
+
+            ${codeBlock('Common/Exceptions/GameException.cs & ExceptionHandlingMiddleware.cs', 'C#',
+`// 1. Khi phát hiện người chơi thiếu tiền ở sâu trong Service, chỉ cần ném GameException:
+if (player.Gold < goldCost)
+    throw new GameException("INSUFFICIENT_GOLD", $"Cần {goldCost} Gold!"); // Mặc định HTTP 400
+
+// 2. ExceptionHandlingMiddleware đứng ngoài cổng tự động bắt lại và biến thành JSON sạch đẹp:
+try
+{
+    await next(context); // Cho request đi tiếp vào trong
+}
+catch (GameException ex)
+{
+    logger.LogWarning("Game error [{ErrorCode}]: {Message}", ex.ErrorCode, ex.Message);
+    await WriteErrorAsync(context, ex.StatusCode, ex.ErrorCode, ex.Message);
+}
+catch (Exception ex)
+{
+    // Lỗi code không lường trước -> Giấu chi tiết nhạy cảm, chỉ báo INTERNAL_SERVER_ERROR!
+    logger.LogError(ex, "Unhandled server exception");
+    await WriteErrorAsync(context, HttpStatusCode.InternalServerError,
+        "INTERNAL_SERVER_ERROR", "Đã xảy ra lỗi hệ thống trên server.");
+}`, [
+              'Nhờ thiết kế này, trong các <code>*Service.cs</code> bạn không bao giờ phải viết <code>if/else return BadRequest(...)</code> lằng nhằng — cứ <code>throw new GameException(...)</code> là dừng ngay lập tức và trả JSON chuẩn!',
+              'Ở nhánh <code>catch (Exception ex)</code> thứ hai: Server ghi lỗi chi tiết vào Log nội bộ cho Dev đọc, nhưng tuyệt đối <strong>không lộ tên bảng SQL hay đường dẫn file</strong> ra ngoài cho Hacker thấy!'
+            ])}
+          </div>
+        `)}
+
+        ${card('3. Phòng Thí Nghiệm HTTP: Soi tận mắt Gói Tin Request & Response JSON', '🔬', `
+          <p class="text-xs text-[var(--muted-foreground)]">Bấm chọn thử 3 kịch bản gọi API thật dưới đây để xem chính xác nội dung chữ gửi đi trên đường truyền Internet:</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="simHttpPacket('buy_ok')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">🛒 1. Mua Gói Bình EXP (Thành công 200)</button>
+            <button onclick="simHttpPacket('buy_poor')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">💸 2. Mua khi thiếu Vàng (Lỗi 400)</button>
+            <button onclick="simHttpPacket('stage_locked')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">🔒 3. Vào ải Trùm khi chưa mở khóa (Lỗi 403)</button>
+          </div>
+          <div id="httpPacketInspector" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        `)}
+
+        ${pitfallBox([
+          '<strong>Bẫy 1 — Cho Client gửi <code>PlayerId</code> hoặc giá tiền trong Body JSON:</strong> Không bao giờ viết <code>BuyRequest { Guid PlayerId, long Price }</code>! Hacker sẽ đổi <code>Price = -100000</code> (mua đồ lại được cộng thêm 100.000 Vàng!). <code>PlayerId</code> phải lấy từ thẻ <code>User.GetPlayerId()</code>, còn giá tiền phải đọc từ <code>MasterDataStore</code> trên Server.',
+          '<strong>Bẫy 2 — Dùng giờ địa phương <code>DateTime.Now</code> thay vì <code>DateTime.UtcNow</code>:</strong> Máy chủ đặt ở Singapore (UTC+8), máy chủ khác đặt ở Mỹ (UTC-5) sẽ lệch nhau 13 tiếng! Toàn bộ code Game Backend chuyên nghiệp bắt buộc dùng 100% <code>DateTime.UtcNow</code>.'
+        ])}
+
+        ${quizSection('ch01', [
+          {
+            question: 'Trong thiết kế chuẩn Server-Authoritative, khi người chơi bấm nút "Mua Kiếm Sắt" trong Cửa Hàng, Client nên gửi thông tin gì lên Server?',
+            options: [
+              'Gửi PlayerId, ShopItemId = "sword_iron", và Price = 300 để Server trừ nhanh khỏi phải tra cứu.',
+              'Chỉ gửi ShopItemId và Quantity (kèm thẻ JWT trên Header); Server tự đọc thẻ JWT lấy PlayerId và tự tra giá tiền gốc từ MasterDataStore.',
+              'Client tự trừ 300 Vàng trên màn hình rồi gửi số Vàng còn lại lên cho Server lưu đè vào Database.'
+            ],
+            correct: 1,
+            explanation: 'Client chỉ được gửi "Ý định" (mua mã hàng nào, số lượng bao nhiêu — có giới hạn [Range(1, 20)] chống số âm!). Danh tính lấy từ chữ ký JWT, giá tiền lấy từ MasterDataStore trên RAM của Server.'
+          },
+          {
+            question: 'Tại sao khi gặp lỗi không lường trước (như đứt kết nối SQL), ExceptionHandlingMiddleware lại chỉ trả thông báo chung "Đã xảy ra lỗi hệ thống" thay vì trả nguyên ex.ToString() về cho Client?',
+            options: [
+              'Vì ex.ToString() chứa tên bảng, câu lệnh SQL và dòng code nội bộ — lộ ra ngoài sẽ giúp Hacker vẽ được bản đồ tấn công hệ thống.',
+              'Vì JSON không chứa được chuỗi dài quá 100 ký tự.',
+              'Vì C# không cho phép lấy nội dung từ biến Exception.'
+            ],
+            correct: 0,
+            explanation: 'Chi tiết StackTrace chỉ được phép ghi vào logger.LogError(...) trên máy chủ cho lập trình viên đọc; trả StackTrace ra ngoài Internet là lỗi bảo mật Information Disclosure.'
+          }
+        ])}
+      `;
+      simHttpPacket('buy_ok');
+    }
+
+    function simHttpPacket(scenario) {
+      const box = document.getElementById('httpPacketInspector');
+      if (!box) return;
+      const reqRaw = scenario === 'stage_locked'
+        ? `POST /api/battle/run HTTP/1.1
+Host: localhost:5098
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs... (Chứa PlayerId Lv.1)
+Content-Type: application/json
+
+{
+  "stageId": "stage_1_boss"
+}`
+        : `POST /api/shop/buy HTTP/1.1
+Host: localhost:5098
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+X-Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+Content-Type: application/json
+
+{
+  "shopItemId": "shop_exp_pack",
+  "quantity": 1
+}`;
+
+      let resHeader = '', resRaw = '';
+      if (scenario === 'buy_ok') {
+        resHeader = 'HTTP 200 OK (Thành công)';
+        resRaw = `{
+  "success": true,
+  "data": {
+    "shopItemId": "shop_exp_pack",
+    "quantityBought": 1,
+    "totalPaid": 300,
+    "currencyType": "Gold",
+    "remainingBalance": 700,
+    "remainingDailyLimit": 2
+  },
+  "error": null,
+  "serverTimeUtc": "2026-11-29T12:00:00Z"
+}`;
+      } else if (scenario === 'buy_poor') {
+        resHeader = 'HTTP 400 Bad Request (GameException)';
+        resRaw = `{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "INSUFFICIENT_GOLD",
+    "message": "Cần 300 Gold (hiện có 120)."
+  },
+  "serverTimeUtc": "2026-11-29T12:00:05Z"
+}`;
+      } else {
+        resHeader = 'HTTP 403 Forbidden (ConditionEvaluator chặn)';
+        resRaw = `{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "STAGE_LOCKED",
+    "message": "Ải '1-Boss: Hang Ổ Rồng Lửa' chưa mở khóa! Điều kiện: Đạt Cấp 2 và vượt qua ải 1-2: Hang Sói Hoang."
+  },
+  "serverTimeUtc": "2026-11-29T12:00:10Z"
+}`;
+      }
+
+      box.innerHTML = `
+        <div class="rounded-lg border border-[var(--border)] overflow-hidden">
+          <div class="px-3 py-1.5 bg-[var(--secondary)] text-xs font-semibold">📤 Gói tin Client gửi lên (HTTP Request)</div>
+          <pre class="p-3 bg-[var(--content)] text-xs font-mono text-[var(--code-foreground)] m-0">${escapeHtml(reqRaw)}</pre>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] overflow-hidden">
+          <div class="px-3 py-1.5 bg-[var(--secondary)] text-xs font-semibold">📥 Gói tin Server trả về (${escapeHtml(resHeader)})</div>
+          <pre class="p-3 bg-[var(--content)] text-xs font-mono text-[var(--code-foreground)] m-0">${escapeHtml(resRaw)}</pre>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 02: GIẢI PHẪU ASP.NET CORE, DI, ASYNC/AWAIT & MIDDLEWARE
+    // =========================================================================
+    function renderCh02(el) {
+      el.innerHTML = `
+        ${card('1. Đọc hiểu 5 cú pháp C# .NET 10 xuất hiện ở mọi file trong dự án', '🔤', `
+          <p class="text-xs text-[var(--muted-foreground)]">Nếu bạn mới nhìn code C# hiện đại lần đầu và thắc mắc <em>"Sao tên class lại có ngoặc tròn như hàm?"</em> hay <em>"CancellationToken là cái gì?"</em>, bảng giải mã này dành riêng cho bạn:</p>
+          ${conceptTable(
+            ['Cú pháp trong code', 'Giải thích bình dân cho người mới'],
+            [
+              ['<code>public sealed class ShopService(GameDbContext db, MasterDataStore md)</code>', '<strong>Primary Constructor (Hàm khởi tạo chính):</strong> Thay vì phải khai báo biến <code>private readonly GameDbContext _db;</code> rồi viết hàm khởi tạo gán từng dòng, C# 12+ cho phép viết thẳng lên đầu tên class — ngắn đi một nửa mà ý nghĩa giống hệt!'],
+              ['<code>sealed</code>', 'Khóa không cho class khác kế thừa bừa bãi — vừa giúp code rõ ràng, vừa giúp trình biên dịch .NET chạy nhanh hơn (JIT Devirtualization).'],
+              ['<code>public int Quantity { get; init; } = 1;</code>', '<strong><code>init</code> (Chỉ gán lúc mới tạo):</strong> Khi nhận JSON từ mạng tạo ra object xong là khóa cứng lại, đi vào sâu trong hàm không ai lỡ tay sửa nhầm giá trị đầu vào được.'],
+              ['<code>async Task&lt;T&gt;</code> &amp; <code>await</code>', '<strong>Bất đồng bộ không chặn luồng:</strong> Trong lúc chờ ổ cứng Database đọc dữ liệu (mất ~2ms), nhân viên phục vụ (Thread) không đứng đơ chờ đợi mà quay sang phục vụ người chơi khác ngay! Nhờ <code>async/await</code>, 1 máy chủ nhỏ mới gánh được 10.000 người chơi cùng lúc.'],
+              ['<code>CancellationToken ct</code>', '<strong>Tín hiệu hủy việc:</strong> Giả sử người chơi bấm tải Bảng xếp hạng nhưng vừa bấm xong lại tắt phụt ứng dụng game. Biến <code>ct</code> báo ngay cho Database dừng câu truy vấn giữa chừng để đỡ tốn CPU vô ích!']
+            ]
+          )}
+        `)}
+
+        ${card('2. Dependency Injection (DI): Phân biệt Singleton vs Scoped cực dễ hiểu', '💉', `
+          <p class="text-xs text-[var(--muted-foreground)]">Trong ${fileTag('Program.cs')}, bạn thấy hàng loạt dòng <code>builder.Services.AddSingleton...</code> và <code>builder.Services.AddScoped...</code>. Hãy tưởng tượng mỗi HTTP Request của khách vào quán phở:</p>
+          ${conceptTable(
+            ['Vòng đời (Lifetime)', 'Hình ảnh quán phở', 'Dùng cho class nào trong LearnBackend?', 'Tại sao?'],
+            [
+              ['<strong class="text-[var(--primary)]">AddSingleton</strong>', '<strong>Bảng Thực Đơn treo tường:</strong> Cả quán chỉ in 1 bảng duy nhất từ lúc mở cửa đến lúc đóng cửa, mọi khách cùng nhìn chung.', '<code>MasterDataStore</code>, <code>LuaSkillRunner</code>, <code>CombatPipelines</code>, <code>PasswordHasher</code>, <code>InMemoryPlayerLockManager</code>', 'Dữ liệu tĩnh không đổi hoặc đã được thiết kế an toàn đa luồng (<code>FrozenDictionary</code>, <code>ConcurrentBag</code>) -> tạo 1 lần tiết kiệm cực nhiều RAM!'],
+              ['<strong class="text-[var(--success)]">AddScoped</strong>', '<strong>Đôi đũa &amp; Tờ hóa đơn riêng mỗi bàn:</strong> Mỗi lần có 1 HTTP Request bước vào thì phát bộ mới tinh; trả lời JSON xong là thu hồi hủy ngay.', '<code>GameDbContext</code>, <code>BattleService</code>, <code>ShopService</code>, <code>HeroService</code>, <code>InProcessGameEventBus</code>...', '<code>GameDbContext</code> giữ bộ nhớ đệm các dòng đang sửa của riêng 1 request và <strong>KHÔNG an toàn nếu 2 luồng dùng chung</strong> — bắt buộc phải là <code>Scoped</code>!'],
+              ['<strong class="text-[var(--warning)]">AddTransient</strong>', '<strong>Khăn giấy rút:</strong> Cứ chỗ nào hỏi xin là rút tờ mới (kể cả trong cùng 1 request).', 'Ít dùng trong dự án này (ưu tiên <code>Scoped</code> hoặc <code>static</code> thuần).', 'Dùng cho các đối tượng siêu nhẹ không giữ trạng thái.']
+            ]
+          )}
+
+          ${codeBlock('Program.cs (dòng 141–194 — Đăng ký DI Container)', 'C#',
+`// 1. SINGLETON: Khởi tạo đúng 1 bản duy nhất trên RAM suốt vòng đời máy chủ
+builder.Services.AddSingleton<MasterDataStore>();
+builder.Services.AddSingleton(_ => CombatPipelines.CreateDefault());
+builder.Services.AddSingleton<LuaSkillRunner>();
+builder.Services.AddSingleton<TurnBasedCombatEngine>();
+
+// 2. SCOPED: Mỗi HTTP Request được cấp riêng 1 GameDbContext và bộ Service độc lập
+builder.Services.AddDbContext<GameDbContext>(options => ...); // Mặc định AddDbContext chính là Scoped!
+builder.Services.AddScoped<IGameEventBus, InProcessGameEventBus>();
+builder.Services.AddScoped<BattleService>();
+builder.Services.AddScoped<ShopService>();`, [
+            'Khi có request gọi <code>BattleController</code>, ASP.NET tự nhìn thấy <code>BattleController</code> cần <code>BattleService</code> -> thấy <code>BattleService</code> cần <code>GameDbContext</code> + <code>MasterDataStore</code> + <code>TurnBasedCombatEngine</code> -> tự động lắp ghép đầy đủ trong vài nano-giây!'
+          ])}
+        `)}
+
+        ${card('3. Giải phẫu đường đi 2 chiều của Middleware (Mô hình Búp Bê Nga)', '🪆', `
+          <p class="text-xs text-[var(--muted-foreground)]">Nhiều người mới lầm tưởng Middleware chỉ chạy 1 chiều đi vào. Sự thật là mỗi câu lệnh <code>await next(context)</code> chia Middleware thành <strong>2 nửa: Lượt đi vào (Trước khi xử lý)</strong> và <strong>Lượt quay ra (Sau khi Controller đã chạy xong)</strong>!</p>
+          ${codeBlock('Minh họa luồng chạy 2 chiều trong Program.cs', 'Sơ đồ luồng thực thi',
+`Request tới ──► [1. ExceptionMiddleware: mở khối try { ]
+                   ──► [2. RateLimiter: còn lượt permit -> cho qua]
+                         ──► [3. Auth: giải mã JWT -> gắn User.PlayerId]
+                               ──► [4. PlayerLock: KHÓA tài khoản PlayerId lại 🔒]
+                                     ──► [5. Idempotency: chưa thấy key trong cache -> gắn bộ chụp Response]
+                                           ──► 🎯 [6. Controller & Service: Trừ tiền + Lưu DB + Tạo JSON]
+                                     ◄── [5. Idempotency: chụp lại JSON 200 OK lưu vào Cache 10 phút!]
+                               ◄── [4. PlayerLock: rời khối using -> MỞ KHÓA tài khoản 🔓]
+                         ◄── [3. Auth]
+                   ◄── [2. RateLimiter]
+Response về ◄── [1. ExceptionMiddleware: kết thúc khối try êm đẹp! ]`, [
+            'Nhìn sơ đồ trên bạn sẽ hiểu ngay: tại sao <code>PlayerLock</code> mở khóa <strong>SAU KHI</strong> <code>Idempotency</code> đã kịp lưu kết quả vào Cache! Nếu mở khóa sớm hơn, request trùng lặp đang đợi ngoài cửa ùa vào lúc Cache chưa kịp ghi là vẫn bị trừ tiền 2 lần!'
+          ])}
+
+          <div class="pt-2 space-y-2.5">
+            <div class="text-xs font-semibold">🎮 Mô phỏng trực tiếp 6 Trạm Gác:</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="simMiddleware('ok')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">▶️ 1. Request chuẩn</button>
+              <button onclick="simMiddleware('spam')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">⚡ 2. Bắn spam 200 lần/phút</button>
+              <button onclick="simMiddleware('noauth')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">🕵️ 3. Không có thẻ JWT</button>
+              <button onclick="simMiddleware('retry')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">📶 4. Gửi lại do rớt mạng</button>
+            </div>
+            <div id="mwStages" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+            <div id="mwExplain" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs"></div>
+          </div>
+        `)}
+
+        ${pitfallBox([
+          '<strong>Bẫy Captive Dependency (Nhốt nhầm Scoped vào Singleton):</strong> Tuyệt đối KHÔNG bao giờ tiêm <code>GameDbContext</code> (Scoped) vào bên trong <code>TurnBasedCombatEngine</code> hay <code>MasterDataStore</code> (Singleton)! Nếu làm vậy, 1 kết nối DB sẽ bị giữ sống vĩnh viễn và hàng nghìn người chơi tranh nhau chung 1 <code>DbContext</code> gây nổ lỗi ngay lập tức (.NET sẽ báo lỗi đỏ <code>Cannot consume scoped service from singleton</code> lúc khởi động).',
+          '<strong>Bẫy quên <code>await</code> (Async Void / Fire-and-forget bừa bãi):</strong> Nếu viết <code>db.SaveChangesAsync(ct);</code> mà quên chữ <code>await</code> ở đầu, hàm trả kết quả về cho người chơi trước khi DB kịp lưu, thậm chí <code>DbContext</code> bị hủy giữa chừng làm mất sạch dữ liệu!'
+        ])}
+
+        ${quizSection('ch02', [
+          {
+            question: 'Vì sao TurnBasedCombatEngine có thể đăng ký là AddSingleton, trong khi BattleService bắt buộc phải đăng ký là AddScoped?',
+            options: [
+              'Vì BattleService dùng trực tiếp GameDbContext (vốn là Scoped theo từng HTTP Request), còn TurnBasedCombatEngine hoàn toàn không giữ trạng thái riêng của người chơi nào và không chạm vào DbContext.',
+              'Vì C# chỉ cho phép tối đa 3 class dùng AddSingleton.',
+              'Vì AddScoped chạy nhanh hơn AddSingleton gấp 10 lần.'
+            ],
+            correct: 0,
+            explanation: 'TurnBasedCombatEngine nhận danh sách CombatUnit truyền vào tham số hàm Simulate(...) nên hoàn toàn stateless — dùng chung 1 bản Singleton cho cả vạn trận đấu cực kỳ tiết kiệm RAM. Ngược lại BattleService cần GameDbContext theo từng request nên phải là AddScoped.'
+          },
+          {
+            question: 'Chuyện gì xảy ra nếu trong Program.cs bạn đặt app.UseMiddleware<PlayerLockMiddleware>() nằm TRƯỚC app.UseAuthentication()?',
+            options: [
+              'Server chạy nhanh gấp đôi vì khóa sớm hơn.',
+              'PlayerLockMiddleware kiểm tra context.User.Identity.IsAuthenticated luôn thấy false (vì chưa giải mã JWT!), dẫn đến KHÔNG KHÓA BẤT KỲ AI và lỗi nhân đôi tiền xảy ra!',
+              'Trình biên dịch C# báo lỗi cú pháp không cho build.'
+            ],
+            correct: 1,
+            explanation: 'Đây là lỗi kinh điển nhất khi cấu hình Middleware: trình biên dịch vẫn build bình thường không báo lỗi, nhưng tính năng khóa bị vô hiệu hóa ngầm 100% vì lúc đó UseAuthentication chưa chạy để điền thông tin User!'
+          }
+        ])}
+      `;
+      simMiddleware('ok');
+    }
+
+    function simMiddleware(mode) {
+      const steps = [
+        { name: '1. Exception', desc: 'Lưới try/catch' },
+        { name: '2. RateLimiter', desc: '120 req/phút' },
+        { name: '3. Auth (JWT)', desc: 'Giải mã PlayerId' },
+        { name: '4. PlayerLock', desc: 'Khóa tuần tự' },
+        { name: '5. Idempotency', desc: 'Kiểm tra mã trùng' },
+        { name: '6. Service/DB', desc: 'Xử lý nghiệp vụ' }
+      ];
+      let stopAt = 6, statusType = 'ok', msg = '';
+      if (mode === 'ok') {
+        stopAt = 6; statusType = 'ok';
+        msg = '✅ <strong>Hợp lệ:</strong> Đi xuyên qua 5 chốt gác vào Trạm #6 xử lý, sau đó trên đường quay ra Trạm #5 lưu cache Idempotency rồi Trạm #4 mới nhả khóa PlayerLock!';
+      } else if (mode === 'spam') {
+        stopAt = 1; statusType = 'err';
+        msg = '🛑 <strong>Dừng ở Trạm #2:</strong> Vượt ngưỡng 120 request/phút → Trả ngay HTTP 429, không tốn CPU giải mã JWT hay truy vấn DB.';
+      } else if (mode === 'noauth') {
+        stopAt = 2; statusType = 'err';
+        msg = '🛑 <strong>Dừng ở Trạm #3:</strong> Không có token hợp lệ → Trả ngay HTTP 401 Unauthorized.';
+      } else {
+        stopAt = 4; statusType = 'warn';
+        msg = '♻️ <strong>Dừng thông minh ở Trạm #5:</strong> Khóa PlayerLock đã giữ an toàn, phát hiện mã <code>X-Idempotency-Key</code> đã chạy rồi nên trả lại JSON cũ từ Cache, bỏ qua Trạm #6!';
+      }
+
+      const stageEl = document.getElementById('mwStages');
+      if (!stageEl) return;
+      stageEl.innerHTML = steps.map((s, idx) => {
+        let cls = 'bg-[var(--content)] border-[var(--border)] opacity-45', icon = '⚪';
+        if (idx < stopAt) { cls = 'tint-success border-success-soft'; icon = '✅'; }
+        else if (idx === stopAt) {
+          cls = statusType === 'err' ? 'tint-error border-error-soft' : 'tint-warning border-warning-soft';
+          icon = statusType === 'err' ? '🛑' : '♻️';
+        }
+        return `<div class="p-2.5 rounded-lg border text-xs space-y-1 ${cls}">
+          <div class="font-bold flex items-center justify-between"><span>${s.name}</span><span>${icon}</span></div>
+          <div class="text-[var(--muted-foreground)]">${s.desc}</div>
+        </div>`;
+      }).join('');
+      document.getElementById('mwExplain').innerHTML = msg;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 03: DATABASE, EF CORE, INDEX, ASNOTRACKING & TRANSACTION
+    // =========================================================================
+    function renderCh03(el) {
+      el.innerHTML = `
+        ${card('1. Sơ đồ 13 Bảng Dữ Liệu & Tại sao "Index / Unique Index" lại sống còn?', '🗄️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mở ${fileTag('Infrastructure/Persistence/GameDbContext.cs')}, bạn sẽ thấy toàn bộ cơ sở dữ liệu của game gồm 13 bảng chia theo 4 nhóm: <strong>Tài khoản</strong> (<code>UserAccounts</code>, <code>RefreshTokens</code>), <strong>Nhân vật & Túi đồ</strong> (<code>Players</code>, <code>CurrencyLedgers</code>, <code>PlayerHeroes</code>, <code>InventoryItems</code>, <code>Equipments</code>), <strong>Meta</strong> (<code>PlayerGachaPities</code>, <code>GachaHistories</code>, <code>PlayerShopPurchases</code>, <code>PlayerQuestProgresses</code>, <code>GlobalMails</code>, <code>PlayerGlobalMailClaims</code>) và <strong>Xã hội</strong> (<code>ArenaMatchHistories</code>, <code>Guilds</code>, <code>GuildMembers</code>).</p>
+
+          <p class="text-xs"><strong>Chỉ mục (Database Index) là gì?</strong> Hãy tưởng tượng cuốn từ điển dày 1.000 trang. Nếu không có mục lục A-B-C (không có Index), muốn tìm từ <code>"Arthur"</code> bạn phải lật từng trang từ trang 1 đến trang 1.000 (<em>Full Table Scan</em> — cực chậm!). Có <strong>Index</strong> (Cây nhị phân B-Tree), Database nhảy thẳng tới đúng trang chỉ sau 3–4 bước so sánh!</p>
+
+          ${codeBlock('Infrastructure/Persistence/GameDbContext.cs (Cấu hình Index & Ràng buộc)', 'C#',
+`modelBuilder.Entity<PlayerProfile>(entity =>
+{
+    entity.HasKey(x => x.Id); // Khóa chính (Primary Key)
+    entity.Property(x => x.Nickname).HasMaxLength(32).IsRequired();
+    entity.HasIndex(x => x.UserAccountId).IsUnique(); // 1 Tài khoản chỉ có tối đa 1 Nhân vật!
+    entity.HasIndex(x => x.Nickname).IsUnique();      // Cấm 2 người đặt trùng Nickname ở tận tầng DB!
+    entity.HasIndex(x => x.ArenaRating);              // Tăng tốc sắp xếp Bảng Xếp Hạng Arena!
+});
+
+modelBuilder.Entity<InventoryItem>(entity =>
+{
+    entity.HasKey(x => x.Id);
+    // Khóa duy nhất kép (Composite Unique Index):
+    // Mỗi người chơi chỉ có ĐÚNG 1 DÒNG cho "potion_exp_small" (cộng dồn cột Quantity),
+    // không bao giờ bị lỗi đẻ ra 2 dòng "potion_exp_small" rời rạc!
+    entity.HasIndex(x => new { x.PlayerId, x.ItemId }).IsUnique();
+});`, [
+            '<strong>Tại sao kiểm tra bằng C# <code>if (await db.Players.AnyAsync(...))</code> vẫn chưa đủ mà bắt buộc phải có <code>.IsUnique()</code> dưới DB?</strong> Vì 2 người lạ khác nhau (không bị chặn bởi khóa cá nhân <code>PlayerLock</code>!) có thể bấm đăng ký cùng tên <code>"Kirito"</code> cùng một mili-giây. Cả 2 câu <code>AnyAsync</code> cùng thấy chưa có ai tên Kirito, nhưng khi chạm xuống ổ cứng DB, <code>Unique Index</code> sẽ chặn đứng người chậm hơn 0.0001 giây!'
+          ])}
+        `)}
+
+        ${card('2. Bí mật hiệu năng EF Core: Khi nào dùng .AsNoTracking(), khi nào KHÔNG?', '⚡', `
+          <p class="text-xs text-[var(--muted-foreground)]">Khi đọc code dự án, bạn sẽ thấy có chỗ viết <code>db.Players.AsNoTracking().FirstOrDefaultAsync(...)</code>, có chỗ lại viết <code>db.Players.FirstOrDefaultAsync(...)</code> (không có <code>AsNoTracking</code>). Khác biệt nằm ở cơ chế <strong>Change Tracker (Người ghi chép thay đổi)</strong> của EF Core:</p>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${codeBlock('Trường hợp 1: CHỈ ĐỌC ĐỂ HIỂN THỊ -> LUÔN DÙNG .AsNoTracking()', 'C#',
+`// Trong HeroService.GetMyHeroesAsync (API GET /api/heroes):
+var heroes = await db.PlayerHeroes
+    .AsNoTracking() // <-- Tắt bộ theo dõi: đọc nhanh hơn ~30% và tốn ít RAM hơn!
+    .Where(h => h.PlayerId == playerId)
+    .OrderBy(h => h.TeamSlot ?? 99)
+    .ToListAsync(ct);
+
+// Câu SQL mà EF Core tự dịch ngầm bên dưới:
+// SELECT "Id", "PlayerId", "HeroTemplateId", "Level", "TeamSlot"
+// FROM "PlayerHeroes" WHERE "PlayerId" = @p0
+// ORDER BY COALESCE("TeamSlot", 99);`, [
+              'Khi chỉ đọc dữ liệu ra rồi gói vào DTO trả về cho Client xem, ta không hề sửa gì cả -> bật <code>.AsNoTracking()</code> để EF Core không cần chụp bản sao (Snapshot) lưu trong RAM.'
+            ])}
+
+            ${codeBlock('Trường hợp 2: ĐỌC ĐỂ SỬA & LƯU -> TUYỆT ĐỐI KHÔNG DÙNG .AsNoTracking()!', 'C#',
+`// Trong HeroService.LevelUpHeroAsync (API POST nâng cấp tướng):
+var hero = await db.PlayerHeroes
+    .FirstOrDefaultAsync(h => h.Id == heroId && h.PlayerId == playerId, ct);
+// (Không có AsNoTracking -> EF Core giữ bản chụp gốc: Level = 1)
+
+hero!.Level += 1; // Sửa trên biến C# thành Level = 2
+
+await db.SaveChangesAsync(ct);
+// EF Core so sánh bản mới (2) khác bản gốc (1) -> Tự sinh đúng câu lệnh SQL:
+// UPDATE "PlayerHeroes" SET "Level" = 2 WHERE "Id" = @p0;`, [
+              '⚠️ Nếu ở đây bạn lỡ tay thêm <code>.AsNoTracking()</code>, thì dù bạn cộng <code>hero.Level += 1</code> rồi gọi <code>SaveChangesAsync()</code>, EF Core cũng <strong>lờ đi không sinh câu lệnh UPDATE nào cả</strong> (tướng không lên cấp mà cũng chẳng báo lỗi!).'
+            ])}
+          </div>
+        `)}
+
+        ${card('3. Mô phỏng ACID Transaction: Chuyện gì xảy ra khi lỗi ở bước thứ 3/4?', '🧪', `
+          <p class="text-xs text-[var(--muted-foreground)]">Giả sử người chơi có <strong>500 Gold</strong>, bấm mua món hàng giá <strong>300 Gold</strong>. Bấm thử 2 nút dưới đây để xem sự khác biệt giữa có và không có <code>BeginTransactionAsync()</code> khi gặp sự cố giữa đường:</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="simTx(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold tint-error text-[var(--error)] border border-error-soft cursor-pointer">💥 Giả lập lỗi giữa chừng (KHÔNG dùng Transaction)</button>
+            <button onclick="simTx(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">🛡️ Giả lập lỗi giữa chừng (CÓ BeginTransactionAsync)</button>
+          </div>
+          <div id="txSimBox" class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-mono space-y-1.5"></div>
+        `)}
+
+        ${pitfallBox([
+          '<strong>Bẫy N+1 Query (Gọi Database bên trong vòng lặp <code>foreach</code>):</strong> Ví dụ người chơi có 20 Tướng, nếu trong vòng lặp <code>foreach (var hero in heroes)</code> bạn lại gọi <code>await db.Equipments.Where(e => e.EquippedHeroId == hero.Id).ToListAsync()</code> -> bạn bắt Database chạy <strong>21 câu lệnh SQL riêng lẻ</strong>! Hãy nhìn cách <code>HeroService.cs</code> (dòng 22–29) làm chuẩn: dùng <strong>1 câu lệnh duy nhất</strong> tải toàn bộ trang bị đang mặc về rồi gom nhóm trên RAM bằng <code>.GroupBy(...)</code>!',
+          '<strong>Bẫy dùng kiểu <code>int</code> cho Vàng (Overflow tràn số):</strong> Kiểu <code>int</code> tối đa chỉ khoảng 2,14 tỷ. Trong game cày cuốc, đại gia tích trữ vượt 2,14 tỷ Vàng cộng thêm 1 đồng sẽ bị tràn bit biến thành <strong>-2,14 tỷ Vàng âm</strong>! Vì vậy trong <code>PlayerProfile.cs</code>, <code>Gold</code> và <code>Gems</code> luôn khai báo kiểu <code>long</code> (tối đa 9 triệu tỷ tỷ).'
+        ])}
+
+        ${quizSection('ch03', [
+          {
+            question: 'Một bạn thực tập sinh viết hàm cộng 500 Vàng như sau: var p = await db.Players.AsNoTracking().FirstAsync(...); p.Gold += 500; await db.SaveChangesAsync(); — Kết quả sau khi chạy xong là gì?',
+            options: [
+              'Người chơi được cộng thêm 500 Vàng bình thường.',
+              'Chương trình bị văng lỗi NullReferenceException.',
+              'Hàm chạy êm ru không báo lỗi gì, nhưng mở Database ra xem thì Vàng của người chơi KHÔNG HỀ TĂNG LÊN 1 ĐỒNG NÀO!'
+            ],
+            correct: 2,
+            explanation: 'Vì có .AsNoTracking(), EF Core không theo dõi đối tượng p. Khi gọi SaveChangesAsync(), EF Core tưởng không có gì thay đổi nên không gửi câu lệnh UPDATE xuống Database!'
+          },
+          {
+            question: 'Tại sao cột tiền tệ Gold và Gems trong bảng Players lại dùng kiểu long (64-bit) thay vì int (32-bit) hay double (số thực)?',
+            options: [
+              'int dễ bị tràn số âm khi vượt ~2,14 tỷ, còn double bị sai số dấu phẩy động (0.1 + 0.2 != 0.3) rất nguy hiểm cho tiền tệ.',
+              'Vì SQLite không hỗ trợ kiểu int.',
+              'Vì kiểu long tốn ít bộ nhớ hơn kiểu int.'
+            ],
+            correct: 0,
+            explanation: 'Tiền tệ trong game và ngân hàng luôn dùng số nguyên 64-bit (long) hoặc decimal, không bao giờ dùng float/double để tránh lỗi làm tròn, và không dùng int 32-bit để tránh lỗi tràn số Integer Overflow.'
+          }
+        ])}
+      `;
+      simTx(true);
+    }
+
+    function simTx(useTx) {
+      const box = document.getElementById('txSimBox');
+      if (!box) return;
+      if (!useTx) {
+        box.innerHTML = `
+          <div>Bước 1: Trừ 300 Gold của người chơi (500 → còn 200 Gold) -> Lưu xuống DB thành công!</div>
+          <div class="text-[var(--error)]">Bước 2: Đang thêm vật phẩm vào túi thì ổ cứng đầy / lỗi mạng -> Văng Exception!</div>
+          <div class="p-2 rounded tint-error text-[var(--error)] font-sans font-semibold">❌ Hậu quả khi thiếu Transaction: Bước 1 đã lỡ lưu rồi không rút lại được -> Người chơi mất đứt 300 Gold mà túi đồ trống không!</div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div>Bước 0: <code>await using var tx = await db.Database.BeginTransactionAsync(ct);</code> (Mở phiên nháp an toàn)</div>
+          <div>Bước 1: Trừ 300 Gold trên bản nháp Transaction (500 → 200 Gold).</div>
+          <div class="text-[var(--warning)]">Bước 2: Đang thêm vật phẩm thì văng Exception trước khi chạm tới dòng <code>tx.CommitAsync()</code>!</div>
+          <div class="p-2 rounded tint-success text-[var(--success)] font-sans font-semibold">✅ Kết quả nhờ khối <code>await using var tx</code>: Khi thoát khỏi hàm mà chưa Commit, Database tự động <strong>ROLLBACK</strong> khôi phục Vàng về nguyên vẹn 500 Gold!</div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // CHƯƠNG 04: AUTHENTICATION, PBKDF2, JWT 3 PHẦN & REFRESH TOKEN ROTATION
+    // =========================================================================
+    function renderCh04(el) {
+      el.innerHTML = `
+        ${card('1. Giải phẫu bên trong một tấm thẻ JWT (Header . Payload . Signature)', '🪪', `
+          <p class="text-xs text-[var(--muted-foreground)]">Khi bạn đăng nhập thành công (<code>POST /api/auth/login</code>), Server trả về một chuỗi <code>accessToken</code> dài ngoằng có <strong>2 dấu chấm</strong> chia làm 3 khúc: <code class="text-[var(--error)]">xxxxx</code>.<code class="text-[var(--primary)]">yyyyy</code>.<code class="text-[var(--success)]">zzzzz</code>. Rất nhiều người mới tưởng JWT được "mã hóa bí mật" — <strong>KHÔNG PHẢI!</strong> Khúc giữa (Payload) ai cũng đọc được bằng Base64, nhưng <strong>không ai sửa được</strong> nhờ Khúc thứ 3 (Chữ ký HMAC-SHA256)!</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--error)]">Khúc 1: Header (Thuật toán)</div>
+              <pre class="font-mono text-[var(--code-foreground)]">{ "alg": "HS256", "typ": "JWT" }</pre>
+              <p class="text-[var(--muted-foreground)]">Khai báo thẻ này được đóng dấu bằng thuật toán chữ ký số HMAC-SHA256.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--primary)]">Khúc 2: Payload (Các Claims)</div>
+              <pre class="font-mono text-[var(--code-foreground)]">{
+  "sub": "8a12...",
+  "unique_name": "arthur01",
+  "player_id": "f49b...",
+  "exp": 1796043600
+}</pre>
+              <p class="text-[var(--muted-foreground)]">Chứa thẳng <code>player_id</code> và giờ hết hạn <code>exp</code>. Server đọc một phát biết ngay là ai mà không tốn 1 câu SQL nào!</p>
+            </div>
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--success)]">Khúc 3: Signature (Con dấu)</div>
+              <pre class="font-mono text-[var(--code-foreground)]">HMACSHA256(
+  Header + "." + Payload,
+  SecretKey_32_Ky_Tu_Tren_Server
+)</pre>
+              <p class="text-[var(--muted-foreground)]">Nếu Hacker sửa <code>player_id</code> ở Khúc 2 sang ID của Admin, chữ ký tính ra sẽ lệch ngay với Khúc 3 -> Bị chặn cửa <code>401</code>!</p>
+            </div>
+          </div>
+
+          ${codeBlock('Infrastructure/Security/JwtTokenGenerator.cs', 'C#',
+`public (string Token, DateTime ExpiresAtUtc) GenerateAccessToken(
+    Guid userAccountId, Guid playerId, string username)
+{
+    // Dùng khóa bí mật dài >= 32 ký tự chỉ mình Server biết để làm con dấu
+    var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));
+    var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+    // Gắn các thông tin định danh (Claims) vào Khúc 2 (Payload) của thẻ JWT:
+    var claims = new[]
+    {
+        new Claim(JwtRegisteredClaimNames.Sub, userAccountId.ToString()),
+        new Claim(JwtRegisteredClaimNames.UniqueName, username),
+        new Claim(ClaimsPrincipalExtensions.PlayerIdClaimType, playerId.ToString()), // <-- User.GetPlayerId() đọc từ đây!
+        new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())            // Mã seri riêng của từng tấm thẻ
+    };
+
+    var token = new JwtSecurityToken(
+        issuer: _options.Issuer,
+        audience: _options.Audience,
+        claims: claims,
+        notBefore: DateTime.UtcNow,
+        expires: DateTime.UtcNow.AddMinutes(_options.AccessTokenExpirationMinutes),
+        signingCredentials: credentials);
+
+    return (new JwtSecurityTokenHandler().WriteToken(token), expiresAtUtc);
+}`, [
+            'Nhờ nhúng sẵn <code>player_id</code> vào Claim được bảo vệ bởi chữ ký số, ở mọi Controller bạn chỉ cần viết <code>var playerId = User.GetPlayerId();</code> là lấy ra ngay trong 0.001ms!'
+          ])}
+        `)}
+
+        ${card('2. Tại sao cần cả Access Token LẪN Refresh Token Rotation?', '🔄', `
+          <p class="text-xs text-[var(--muted-foreground)]">Câu hỏi kinh điển: <em>"Sao không cho Access Token sống hạn 30 ngày luôn cho khỏe, bày đặt thêm Refresh Token làm gì?"</em></p>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs">
+            <li>Vì <code>AccessToken</code> không tra cứu DB nên một khi đã phát ra, <strong>không thể thu hồi từ xa ngay lập tức</strong> cho tới khi nó tự hết hạn! Do đó người ta chỉ cho <code>AccessToken</code> sống ngắn (15–60 phút).</li>
+            <li>Còn <code>RefreshToken</code> sống dài (7–30 ngày) nhưng <strong>chỉ dùng cho đúng 1 việc duy nhất là xin cấp vé mới</strong> (<code>POST /api/auth/refresh</code>), và được lưu bản băm SHA-256 trong bảng <code>RefreshTokens</code> để có thể khóa/thu hồi bất cứ lúc nào!</li>
+          </ul>
+
+          ${codeBlock('Modules/Auth/AuthService.cs (Cơ chế Refresh Token Rotation)', 'C#',
+`// 1. Băm SHA-256 chuỗi RefreshToken mà Client gửi lên để đối chiếu với cột TokenHash trong DB
+var incomingHash = JwtTokenGenerator.HashToken(request.RefreshToken);
+var storedToken = await db.RefreshTokens
+    .FirstOrDefaultAsync(t => t.TokenHash == incomingHash, ct);
+
+// 2. Nếu không tồn tại, hoặc ĐÃ BỊ THU HỒI (RevokedAtUtc != null), hoặc đã quá hạn -> TỪ CHỐI NGAY!
+if (storedToken is null || !storedToken.IsActive)
+    throw new GameException("INVALID_REFRESH_TOKEN", "Phiên đăng nhập hết hạn hoặc không hợp lệ.", HttpStatusCode.Unauthorized);
+
+// 3. ROTATION (Xoay vòng 1 lần dùng duy nhất):
+// Đánh dấu hủy ngay lập tức phiếu cũ và ghi lại mã băm của phiếu mới thay thế nó!
+var (newRawRefresh, newRefreshHash, refreshExp) = jwtTokenGenerator.GenerateRefreshToken();
+storedToken.RevokedAtUtc = nowUtc;
+storedToken.ReplacedByTokenHash = newRefreshHash;
+
+db.RefreshTokens.Add(new RefreshToken {
+    UserAccountId = account.Id,
+    TokenHash = newRefreshHash,
+    ExpiresAtUtc = refreshExp,
+    CreatedAtUtc = nowUtc
+});`, [
+            '<strong>Tại sao trong DB cũng chỉ lưu <code>TokenHash</code> (SHA-256) chứ không lưu thẳng <code>RawToken</code>?</strong> Để phòng trường hợp lộ bản sao lưu (backup) Database, kẻ tấn công cũng không thể lấy <code>TokenHash</code> mang đi gọi API <code>/api/auth/refresh</code> được!',
+            'Mỗi phiếu <code>RefreshToken</code> chỉ dùng được đúng 1 lần rồi tự hủy (<code>RevokedAtUtc = nowUtc</code>).'
+          ])}
+        `)}
+
+        ${card('3. Chuẩn hóa Tên Đăng Nhập (NormalizedUsername) lúc Đăng ký', '👤', `
+          ${codeBlock('Modules/Auth/AuthService.cs (dòng 23–32)', 'C#',
+`var username = request.Username.Trim();
+var normalizedUsername = username.ToUpperInvariant(); // "Arthur01" -> "ARTHUR01"
+
+var usernameTaken = await db.UserAccounts
+    .AnyAsync(u => u.NormalizedUsername == normalizedUsername, ct);
+if (usernameTaken)
+    throw new GameException("DUPLICATE_USERNAME", "Tên đăng nhập đã tồn tại.", HttpStatusCode.Conflict);`, [
+            'Trong PostgreSQL, phép so sánh chuỗi mặc định phân biệt chữ HOA / chữ thường (<code>"Arthur" != "arthur"</code>). Nhờ cột <code>NormalizedUsername</code> viết hoa toàn bộ + đánh <code>Unique Index</code>, người chơi không thể tạo tài khoản nhái tên <code>"aRtHuR"</code> để lừa đảo người khác, đồng thời lúc đăng nhập gõ hoa hay thường đều vào được!'
+          ])}
+        `)}
+
+        ${pitfallBox([
+          '<strong>Bẫy lưu thông tin nhạy cảm vào Payload JWT:</strong> Tuyệt đối KHÔNG bao giờ nhét <code>PasswordHash</code>, email riêng tư hay số điện thoại vào Claims của JWT — vì bất kỳ ai cũng có thể dán chuỗi JWT lên trang <code>jwt.io</code> giải mã Base64 đọc sạch phần Payload!',
+          '<strong>Bẫy đặt <code>SecretKey</code> ngắn ngủn (như <code>"123456"</code>):</strong> Trong <code>Program.cs</code> (dòng 59), Server cố tình chặn không cho khởi động nếu <code>SecretKey.Length &lt; 32</code>, vì khóa ngắn có thể bị dò ra chữ ký bằng công cụ <code>hashcat</code> offline.'
+        ])}
+
+        ${quizSection('ch04', [
+          {
+            question: 'Nếu một kẻ xấu nhìn trộm được chuỗi AccessToken (JWT) của bạn và tự sửa phần Payload bên trong từ "player_id": "ID_Của_Bạn" thành "player_id": "ID_Của_Top1_Server", điều gì sẽ xảy ra khi hắn gửi lên Server?',
+            options: [
+              'Hắn lấy được toàn bộ Vàng và Tướng của Top 1 Server.',
+              'Trạm UseAuthentication() tính lại chữ ký HMAC-SHA256 bằng SecretKey trên Server, thấy không khớp với khúc Signature thứ 3 nên bác bỏ ngay lập tức với lỗi 401 Unauthorized!',
+              'Server tự động sửa lại thành ID cũ rồi cho chạy tiếp.'
+            ],
+            correct: 1,
+            explanation: 'Dù Payload chỉ mã hóa Base64 đọc được bằng mắt thường, chỉ cần thay đổi 1 ký tự trong Payload thì chữ ký HMAC-SHA256 (tạo từ SecretKey bí mật trên Server) sẽ thay đổi hoàn toàn — không có SecretKey thì không thể tạo lại chữ ký hợp lệ!'
+          },
+          {
+            question: 'Tại sao bảng RefreshTokens chỉ lưu cột TokenHash (băm SHA-256) thay vì lưu nguyên chuỗi RefreshToken gốc?',
+            options: [
+              'Để tiết kiệm 2 byte ổ cứng.',
+              'Để ngay cả khi bị lộ dữ liệu bảng RefreshTokens (Read-only SQL Injection hoặc lộ file backup), kẻ gian cũng không có chuỗi RefreshToken gốc để mạo danh người chơi đổi lấy AccessToken mới!',
+              'Vì PostgreSQL không lưu được ký tự dấu cộng (+).'
+            ],
+            correct: 1,
+            explanation: 'RefreshToken có quyền lực tương đương mật khẩu trong suốt 7–30 ngày, nên quy tắc bảo mật bắt buộc phải băm một chiều trước khi cất xuống Database.'
+          }
+        ])}
+      `;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 05: MASTER DATA FROZENDICTIONARY & LAZY STAMINA CALCULATION
+    // =========================================================================
+    function renderCh05(el) {
+      el.innerHTML = `
+        ${card('1. Tách Bạch Master Data (JSON bất biến trên RAM) & Player Data (SQL)', '🗂️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Trong thiết kế cơ sở dữ liệu Game, sai lầm phổ biến nhất của người mới là nhét cả <code>"Tên tướng: Arthur, Máu gốc: 1200, Hệ: Ánh Sáng"</code> vào chung bảng <code>PlayerHeroes</code> của từng người chơi. Nếu có 500.000 người chơi sở hữu Arthur, bạn lặp lại chữ <code>"Arthur"</code> 500.000 lần và mỗi lần cân bằng chỉ số lại phải <code>UPDATE</code> nửa triệu dòng!</p>
+
+          ${conceptTable(
+            ['Tiêu chí so sánh', 'Master Data (Dữ liệu thiết kế tĩnh)', 'Player Data (Dữ liệu tiến trình cá nhân)'],
+            [
+              ['Ai tạo ra?', 'Game Designer chỉnh sửa trong các file <code>Data/MasterData/*.json</code>.', 'Người chơi tạo ra trong quá trình cày game.'],
+              ['Lưu ở đâu khi chạy?', 'Đọc 1 lần duy nhất lúc bật Server vào <code>FrozenDictionary</code> trên RAM (${fileTag("Modules/MasterData/MasterDataStore.cs")}).', 'Lưu trên đĩa cứng SQLite / PostgreSQL qua <code>GameDbContext</code>.'],
+              ['Tốc độ truy xuất', '<strong>~5 nano-giây (O(1))</strong> — nhanh gấp hàng chục nghìn lần đọc ổ cứng!', '~0.5 đến 3 mili-giây qua mạng nội bộ tới Database.'],
+              ['Liên kết với nhau thế nào?', '<code>heroes.json</code> giữ <code>"id": "hero_arthur"</code>.', 'Bảng <code>PlayerHeroes</code> chỉ lưu chuỗi khóa <code>HeroTemplateId = "hero_arthur"</code> + <code>Level = 5</code>!']
+            ]
+          )}
+
+          ${codeBlock('Modules/MasterData/MasterDataStore.cs (Tại sao dùng FrozenDictionary của .NET 8/10?)', 'C#',
+`public sealed class MasterDataStore
+{
+    public FrozenDictionary<string, HeroConfig> Heroes { get; }
+    public FrozenDictionary<string, StageConfig> Stages { get; }
+
+    public MasterDataStore(IWebHostEnvironment env)
+    {
+        var baseDir = Path.Combine(env.ContentRootPath, "Data", "MasterData");
+
+        // Đọc file JSON -> chuyển sang FrozenDictionary không phân biệt hoa/thường:
+        Heroes = LoadJson<List<HeroConfig>>(Path.Combine(baseDir, "heroes.json"))
+            .ToFrozenDictionary(h => h.Id, StringComparer.OrdinalIgnoreCase);
+
+        Stages = LoadJson<List<StageConfig>>(Path.Combine(baseDir, "stages.json"))
+            .ToFrozenDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+    }
+}`, [
+            '<strong><code>FrozenDictionary</code> khác gì <code>Dictionary</code> thường?</strong> Nó tốn thêm vài mili-giây lúc khởi động để tối ưu bảng băm hoàn hảo, đổi lại: <strong>(1) Đọc nhanh hơn ~30–40%</strong>, và <strong>(2) Đóng băng hoàn toàn</strong> không ai có thể vô tình gọi <code>.Add()</code> hay <code>.Remove()</code> làm hỏng dữ liệu chung của toàn Server!'
+          ])}
+        `)}
+
+        ${card('2. Mổ xẻ từng trường hợp biên của Kỹ thuật "Lazy Calculation" (Hồi Thể Lực)', '⚡', `
+          <p class="text-xs text-[var(--muted-foreground)]">Thay vì dùng vòng lặp ngầm (Background Cronjob) quét Database mỗi phút gây quá tải vô ích cho những người đã nghỉ game 3 tháng, ${fileTag('Modules/Player/StaminaCalculator.cs')} tính toán tức thời ngay lúc người chơi tương tác. Hãy đọc kỹ <strong>3 trường hợp biên</strong> và <strong>nút thắt cực tinh tế khi trừ Stamina</strong> dưới đây:</p>
+
+          ${codeBlock('Modules/Player/StaminaCalculator.cs & BattleService.cs', 'C#',
+`// --- PHẦN A: HÀM TÍNH THỂ LỰC HIỆN TẠI (StaminaCalculator.cs) ---
+public static StaminaCalculationResult Calculate(
+    int storedStamina, DateTime lastUpdatedAtUtc, int maxStamina, int regenIntervalSeconds, DateTime nowUtc)
+{
+    // Biên 1: Đang đầy trần (100/100) HOẶC vượt trần do mua bằng Gems (160/100)
+    // -> TUYỆT ĐỐI không cắt bớt số vượt trần 160 về 100! Giữ nguyên 160!
+    if (storedStamina >= maxStamina)
+        return new StaminaCalculationResult(storedStamina, nowUtc, NextRegenInSeconds: 0);
+
+    var elapsedSeconds = Math.Max(0, (nowUtc - lastUpdatedAtUtc).TotalSeconds);
+    var pointsGained = (int)(elapsedSeconds / regenIntervalSeconds);
+    var currentStamina = Math.Min(maxStamina, storedStamina + pointsGained);
+
+    // Biên 2: Hồi đủ chạm trần 100 -> Reset mốc thời gian về nowUtc, dừng đồng hồ đếm ngược (0s)
+    if (currentStamina >= maxStamina)
+        return new StaminaCalculationResult(currentStamina, nowUtc, NextRegenInSeconds: 0);
+
+    // Biên 3: Hồi một phần (vd 50 -> 53, còn dư 120s lẻ)
+    // -> Chỉ nhích mốc giờ lên (3 * 300s = 900s) để GIỮ NGUYÊN 120s lẻ đang tích dở!
+    var updatedTimestamp = lastUpdatedAtUtc.AddSeconds((long)pointsGained * regenIntervalSeconds);
+    var remainder = (int)(nowUtc - updatedTimestamp).TotalSeconds;
+    return new StaminaCalculationResult(currentStamina, updatedTimestamp, regenIntervalSeconds - remainder);
+}
+
+// --- PHẦN B: NÚT THẮT KHI TRỪ THỂ LỰC ĐI ĐÁNH ẢI (BattleService.cs dòng 55–60) ---
+var wasAtOrAboveCap = staminaCalc.CurrentStamina >= maxStamina;
+player.StoredStamina = staminaCalc.CurrentStamina - stage.StaminaCost;
+
+// Nếu trước khi đánh đang ĐẦY TRẦN (100/100) và đánh xong tụt xuống 94/100 -> Bắt đầu bấm giờ từ nowUtc!
+// Còn nếu trước khi đánh đang 53/100 (đã tích sẵn 120s lẻ) -> Phải giữ nguyên staminaCalc.UpdatedTimestampUtc!
+player.LastStaminaUpdatedAtUtc = wasAtOrAboveCap && player.StoredStamina < maxStamina
+    ? nowUtc
+    : staminaCalc.UpdatedTimestampUtc;`, [
+            'Hãy suy ngẫm dòng <code>wasAtOrAboveCap</code> cuối cùng: Giả sử bạn đang có <code>53/100 ⚡</code> và chỉ còn <strong>10 giây nữa</strong> là nảy lên <code>54 ⚡</code>. Bạn bấm đi ải tốn <code>6 ⚡</code> (tụt còn <code>47 ⚡</code>). Nhờ giữ nguyên <code>UpdatedTimestampUtc</code>, đúng <strong>10 giây sau</strong> bạn vẫn nảy lên <code>48 ⚡</code> công bằng tuyệt đối — nếu gán bừa bằng <code>nowUtc</code> thì người chơi bị mất trắng 4 phút 50 giây chờ đợi mỗi lần bấm đánh ải!'
+          ])}
+
+          <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label class="font-semibold">⏱️ Thử kéo thời gian người chơi thoát game: <span id="staminaMinVal" class="text-[var(--primary)] font-mono">17 phút (1020 giây)</span></label>
+              <span class="text-[var(--muted-foreground)]">Lúc thoát: 50 ⚡ • 300s hồi +1 ⚡ • Trần: 100 ⚡</span>
+            </div>
+            <input id="staminaSlider" type="range" min="0" max="300" value="17" oninput="updateStaminaSim()" class="w-full accent-[var(--primary)] cursor-pointer" />
+            <div id="staminaResult" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+          </div>
+        `)}
+
+        ${pitfallBox([
+          '<strong>Bẫy làm tụt Stamina khi người chơi bỏ tiền mua thể lực:</strong> Người chơi đang có <code>90/100 ⚡</code>, bỏ 50 Gems nạp thêm <code>+60 ⚡</code> lên thành <code>150/100 ⚡</code>. Nếu đầu hàm <code>Calculate</code> bạn dùng <code>Math.Min(maxStamina, storedStamina)</code> ngay lập tức, người chơi vừa nạp tiền xong F5 lại trang bị cắt phăng mất 50 thể lực về 100!',
+          '<strong>Bẫy chạy Background Timer cập nhật Stamina cho toàn bộ bảng <code>Players</code>:</strong> Tuyệt đối không dùng <code>PeriodicTimer</code> quét bảng SQL mỗi phút để cộng thể lực — ở quy mô 1 triệu tài khoản, câu lệnh <code>UPDATE Players</code> hàng loạt sẽ khóa cứng bảng <code>Players</code> làm mọi người đang online bị lag!'
+        ])}
+
+        ${quizSection('ch05', [
+          {
+            question: 'Người chơi A đang có 60/100 Stamina, đã tích lũy được 290 giây (chỉ còn 10 giây nữa là hồi thêm +1 điểm). Ngay lúc đó A vào đánh ải tốn 6 Stamina (còn 54/100). Mốc LastStaminaUpdatedAtUtc cần lưu như thế nào?',
+            options: [
+              'Đặt lại thành DateTime.UtcNow để bắt đầu đếm lại từ con số 0 (chờ đủ 300 giây mới lên 55).',
+              'Giữ nguyên mốc cũ (staminaCalc.UpdatedTimestampUtc) để 10 giây sau người chơi vẫn nhận được +1 điểm lên 55 công bằng.',
+              'Xóa cột LastStaminaUpdatedAtUtc về null.'
+            ],
+            correct: 1,
+            explanation: 'Chỉ đặt lại thành nowUtc khi trước đó người chơi đang ĐẦY TRẦN (>= 100, đồng hồ đang nghỉ) và vừa tiêu thụ xuống dưới 100. Còn khi đang dưới trần thì phải bảo toàn tiến độ giây lẻ!'
+          }
+        ])}
+      `;
+      updateStaminaSim();
+    }
+
+    // =========================================================================
+    // CHƯƠNG 06: INVENTORY, SEMAPHORESLIM REF-COUNT LOCK & IDEMPOTENCY STREAM
+    // =========================================================================
+    function renderCh06(el) {
+      el.innerHTML = `
+        ${card('1. Thiết kế Cơ sở dữ liệu Túi Đồ: Vật phẩm Xếp chồng (Stackable) vs Độc bản (Unique Instance)', '🎒', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mở thư mục ${fileTag('Modules/Inventory/Entities/')}, bạn sẽ thấy hệ thống Túi Đồ chia làm <strong>2 bảng riêng biệt</strong> thay vì gộp chung:</p>
+          ${conceptTable(
+            ['Bảng dữ liệu', 'Dùng cho loại đồ nào?', 'Cấu trúc cột quan trọng', 'Tại sao phải tách riêng?'],
+            [
+              ['<code>InventoryItems</code><br/>(Xếp chồng)', 'Bình Kinh Nghiệm, Đá Cường Hóa, Vé Quay...', '<code>PlayerId</code>, <code>ItemId</code>, <code>Quantity</code>', '1.000 viên Đá Cường Hóa giống hệt nhau 100%, chỉ cần lưu <strong>1 dòng duy nhất</strong> với <code>Quantity = 1000</code> (tiết kiệm 999 dòng DB!).'],
+              ['<code>Equipments</code><br/>(Độc bản)', 'Kiếm Thép, Giáp Bạc, Nhẫn Lửa Phượng Hoàng...', '<code>Id (Guid)</code>, <code>TemplateId</code>, <code>EnhanceLevel (+0..+15)</code>, <code>BonusAtk</code>, <code>EquippedHeroId</code>', 'Hai thanh Kiếm Thép nhặt được có <strong>cấp cường hóa khác nhau</strong>, <strong>chỉ số phụ roll ngẫu nhiên (+0%..+20%) khác nhau</strong> và mặc cho tướng khác nhau -> Mỗi thanh phải có 1 <code>Guid Id</code> riêng!']
+            ]
+          )}
+        `)}
+
+        ${card('2. Giải phẫu InMemoryPlayerLockManager: Khóa từng người mà KHÔNG RÒ RỈ RAM (Memory Leak)!', '🔐', `
+          <p class="text-xs text-[var(--muted-foreground)]">Để chặn kẻ gian bắn 2 request cùng lúc nhân đôi vật phẩm, ta cần khóa theo từng <code>PlayerId</code> bằng <code>SemaphoreSlim(1, 1)</code> (1 ổ khóa chỉ cho đúng 1 luồng đi vào tại 1 thời điểm).<br/>
+          <strong>Nhưng có một cái bẫy cực sâu:</strong> Nếu ta dùng <code>ConcurrentDictionary&lt;Guid, SemaphoreSlim&gt;</code> mà không bao giờ xóa đi, sau 1 tháng có 2 triệu người chơi ghé qua -> Dictionary phình to giữ mãi 2 triệu ổ khóa rác làm tràn RAM! Hãy xem cách ${fileTag('Common/Locking/InMemoryPlayerLockManager.cs')} giải quyết bằng <strong>Reference Counting (Đếm số người đang đứng chờ)</strong>:</p>
+
+          ${codeBlock('Common/Locking/InMemoryPlayerLockManager.cs (Kỹ thuật Reference Counting)', 'C#',
+`public async Task<IDisposable> AcquireAsync(Guid playerId, CancellationToken ct = default)
+{
+    RefCountedLock entry;
+    lock (_registryGate) // Khóa siêu ngắn (vài nano-giây) chỉ để tra/cập nhật sổ đăng ký
+    {
+        if (!_locks.TryGetValue(playerId, out entry!))
+        {
+            entry = new RefCountedLock(); // Tạo SemaphoreSlim(1, 1) mới
+            _locks[playerId] = entry;
+        }
+        entry.RefCount++; // Đánh dấu: "Đang có thêm 1 request của ông này xếp hàng!"
+    }
+
+    // Đứng chờ tới lượt ngoài khối lock(_registryGate) để KHÔNG làm kẹt những người chơi khác!
+    var acquired = await entry.Semaphore.WaitAsync(TimeSpan.FromSeconds(5), ct);
+    if (!acquired)
+    {
+        DecrementAndCleanup(playerId, entry);
+        throw new GameException("PLAYER_BUSY", "Tài khoản đang xử lý yêu cầu khác!", HttpStatusCode.Conflict);
+    }
+
+    return new LockReleaser(this, playerId, entry); // Trả về vé tự nhả khóa khi kết thúc khối using
+}
+
+private void DecrementAndCleanup(Guid playerId, RefCountedLock entry)
+{
+    var shouldDispose = false;
+    lock (_registryGate)
+    {
+        entry.RefCount--; // Giảm số người xếp hàng đi 1
+        if (entry.RefCount == 0) // Không còn bất kỳ request nào của ông này nữa!
+        {
+            _locks.Remove(playerId); // Dọn sạch khỏi Dictionary -> RAM về 0!
+            shouldDispose = true;
+        }
+    }
+    if (shouldDispose) entry.Semaphore.Dispose();
+}`, [
+            '<strong>Tại sao không đặt <code>await entry.Semaphore.WaitAsync(...)</code> vào bên trong <code>lock (_registryGate)</code>?</strong> Vì thứ nhất C# cấm <code>await</code> bên trong <code>lock</code>, thứ hai nếu giữ <code>_registryGate</code> trong lúc chờ người chơi A lưu DB thì cả 10.000 người chơi B, C, D khác đều bị đứng hình theo! Chỉ giữ <code>_registryGate</code> trong vài nano-giây để tăng <code>RefCount++</code> là thiết kế đa luồng bậc thầy.'
+          ])}
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="simRace(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold tint-error text-[var(--error)] border border-error-soft cursor-pointer">💥 Chạy Timeline khi KHÔNG có khóa</button>
+            <button onclick="simRace(true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">🛡️ Chạy Timeline khi CÓ SemaphoreSlim(1,1)</button>
+          </div>
+          <div id="raceOutput" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs space-y-2"></div>
+        `)}
+
+        ${card('3. Kỹ thuật "Đánh Tráo Dòng Chảy Stream" trong IdempotencyMiddleware.cs', '♻️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mặc định trong ASP.NET Core, luồng <code>context.Response.Body</code> là luồng mạng chỉ-ghi-một-chiều (gửi thẳng xuống dây mạng về máy khách, Server không đọc ngược lại được!). Vậy làm sao ${fileTag('Common/Middleware/IdempotencyMiddleware.cs')} chụp lại được nội dung JSON trả về để cất vào Cache 10 phút?</p>
+
+          ${codeBlock('Common/Middleware/IdempotencyMiddleware.cs (dòng 57–86)', 'C#',
+`// 1. Cất đường ống mạng thật sang một bên, rồi lắp một chiếc "xô tạm trên RAM" (MemoryStream) vào thay thế!
+var originalBodyStream = context.Response.Body;
+await using var buffer = new MemoryStream();
+context.Response.Body = buffer;
+
+try
+{
+    // 2. Cho Controller chạy bình thường -> Controller tưởng đang ghi ra mạng nhưng thật ra là đổ JSON vào xô buffer!
+    await next(context);
+
+    // 3. Tua ngược xô buffer về vị trí 0 để đọc toàn bộ chuỗi JSON vừa tạo ra
+    buffer.Position = 0;
+    using var reader = new StreamReader(buffer, leaveOpen: true);
+    var responseBody = await reader.ReadToEndAsync();
+
+    // 4. Chỉ lưu Cache nếu giao dịch THÀNH CÔNG (200..299)! (Nếu lỗi 400 thiếu tiền thì không cache để khách nạp tiền xong bấm lại được)
+    if (context.Response.StatusCode is >= 200 and < 300)
+    {
+        store.Set(compositeKey, new IdempotentResponseRecord(
+            context.Response.StatusCode, "application/json", responseBody, DateTime.UtcNow), CacheTtl);
+    }
+
+    // 5. Đổ toàn bộ dữ liệu từ xô tạm sang đường ống mạng thật để trả về cho điện thoại người chơi!
+    buffer.Position = 0;
+    await buffer.CopyToAsync(originalBodyStream, context.RequestAborted);
+}
+finally
+{
+    // 6. Luôn trả lại đường ống gốc trong khối finally!
+    context.Response.Body = originalBodyStream;
+}`, [
+            'Chú ý chi tiết tinh tế ở Bước 4: <strong>Chỉ lưu Cache khi mã trạng thái là <code>2xx</code>!</strong> Nếu lỗi <code>500</code> tạm thời do mạng DB chập chờn mà bạn cũng lưu Cache thì suốt 10 phút sau người chơi bấm lại vẫn bị nhận lỗi giả!'
+          ])}
+        `)}
+
+        ${quizSection('ch06', [
+          {
+            question: 'Trong InMemoryPlayerLockManager, chuyện gì xảy ra với RAM của Server sau khi 100.000 người chơi lần lượt đăng nhập, đánh 1 trận rồi thoát hết?',
+            options: [
+              'Dictionary _locks vẫn giữ mãi 100.000 phần tử SemaphoreSlim chiếm bộ nhớ.',
+              'Nhờ biến đếm RefCount về 0 ngay khi request cuối cùng của mỗi người chơi hoàn tất, mục khóa bị xóa khỏi _locks và SemaphoreSlim được Dispose(), nên ActiveLockCount quay về 0 (không tốn 1 byte RAM thừa nào)!',
+              'Phải khởi động lại Server mỗi ngày để giải phóng khóa.'
+            ],
+            correct: 1,
+            explanation: 'Bạn có thể mở file LearnBackend.Tests/InMemoryPlayerLockManagerTests.cs để xem bài Unit Test kiểm chứng trực tiếp Assert.Equal(0, manager.ActiveLockCount) sau khi chạy song song!'
+          }
+        ])}
+      `;
+      simRace(true);
+    }
+
+    // =========================================================================
+    // CHƯƠNG 07: DETERMINISTIC COMBAT ENGINE & MOONSHARP LUA VM POOL
+    // =========================================================================
+    function renderCh07(el) {
+      el.innerHTML = `
+        ${card('1. Mô hình "Server Simulate & Replay Logs" của Game Đánh Theo Lượt / Auto-Battler', '⚔️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Trong các tựa game RPG theo lượt, Thẻ bài, Idle AFK (như <em>Summoners War, AFK Arena, Honkai: Star Rail Auto</em>), khi bạn bấm <strong>"Bắt Đầu Trận Đấu"</strong>, Server không hề giữ kết nối chờ bạn xem hoạt hình suốt 2 phút! Thay vào đó:</p>
+          <ol class="list-decimal pl-5 space-y-1.5 text-xs">
+            <li>Server nạp chỉ số Tướng &amp; Quái lên RAM, chọn một con số hạt giống ngẫu nhiên <code>seed</code>.</li>
+            <li><code>TurnBasedCombatEngine.Simulate(...)</code> tua nhanh cả 30 hiệp đấu trên CPU chỉ trong <strong>chưa đầy 1 mili-giây</strong>!</li>
+            <li>Từng nhát chém, hồi máu, dựng khiên, choáng, hồi sinh đều được ghi thành danh sách kịch bản <code>List&lt;BattleTurnLogDto&gt;</code> trả về trong 1 gói JSON duy nhất để Unity Client từ từ diễn hoạt hình đẹp mắt cho người chơi xem!</li>
+          </ol>
+
+          ${codeBlock('Modules/Battle/BattleService.cs (Tạo Seed tất định & tách luồng RNG rớt đồ)', 'C#',
+`// 1. Dùng bộ sinh số mật mã tạo Seed ngẫu nhiên không thể đoán trước:
+var seed = RandomNumberGenerator.GetInt32(100_000, int.MaxValue);
+
+// 2. Truyền seed vào động cơ chiến đấu -> Cùng đội hình + cùng seed LUÔN ra đúng kết quả 100%!
+var sim = combatEngine.Simulate(heroUnits, enemyUnits, seed);
+
+if (sim.IsVictory)
+{
+    // 3. Đảo bit (XOR với hằng số 0x5F3759DF) để tạo một luồng Random độc lập cho việc rớt đồ!
+    var lootRng = new Random(seed ^ 0x5F3759DF);
+    var drops = await RollAndGrantDropsAsync(player.Id, stage.DropTable, lootRng, nowUtc, ct);
+}`, [
+            '<strong>Tại sao không dùng chung một biến <code>Random</code> cho cả đánh trận và rớt đồ?</strong> Để tách biệt hoàn toàn: nếu ngày mai bạn sửa bảng <code>DropTable</code> thêm 1 món đồ mới, diễn biến trận đấu từ cùng một <code>RandomSeed</code> cũ vẫn giữ nguyên 100% không bị xê dịch!'
+          ])}
+        `)}
+
+        ${card('2. Hộp Cát Bảo Mật MoonSharp Lua & Tối Ưu Hóa Đa Luồng Với VM Object Pool', '🌙', `
+          <p class="text-xs text-[var(--muted-foreground)]">Nhúng ngôn ngữ kịch bản <strong>Lua</strong> vào C# giúp tách rời logic từng chiêu thức ra các file <code>Data/Scripts/Skills/*.lua</code>. Tuy nhiên có <strong>2 bài toán sống còn</strong> phải giải quyết trong ${fileTag('Modules/Battle/Engine/LuaSkillRunner.cs')}:</p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${codeBlock('Bài toán 1: Chống kịch bản Lua phá hoại (Sandbox & Proxy)', 'C#',
+`// 1. Bọc CombatUnit thật bên trong lớp vỏ chỉ-đọc LuaUnitProxy:
+public sealed class LuaUnitProxy(CombatUnit unit)
+{
+    [MoonSharpHidden] // <-- Dấu kín thuộc tính Inner, file .lua KHÔNG THỂ nhìn thấy hay truy cập!
+    public CombatUnit Inner => unit;
+
+    // Chỉ có getter (chỉ đọc), không có setter!
+    public int hp => unit.Hp;
+    public int atk => unit.Atk;
+}
+
+// 2. Khởi tạo máy ảo với Preset_SoftSandbox:
+// Chỉ mở toán học (math.*), bảng (table.*), chuỗi (string.*)
+// KHÓA SẠCH thư viện os.*, io.*, debug.* (không thể đọc file hay tắt server)!
+var script = new Script(CoreModules.Preset_SoftSandbox);`, [
+              'Nếu không có <code>[MoonSharpHidden]</code> và Proxy chỉ-đọc, người viết file <code>.lua</code> có thể gõ nhầm <code>target.Hp = -99999</code> bỏ qua toàn bộ hệ thống Khiên, Giáp và Hồi sinh của C#!'
+            ])}
+
+            ${codeBlock('Bài toán 2: Tránh nghẽn CPU & Rác bộ nhớ GC ở 10.000 CCU (VM Pool)', 'C#',
+`// Mỗi kỹ năng giữ tối đa 64 máy ảo đã biên dịch sẵn trong túi đa luồng ConcurrentBag:
+private const int MaxPoolSizePerSkill = 64;
+private readonly FrozenDictionary<string, ConcurrentBag<CompiledSkillVm>> _vmPools;
+
+public void ExecuteSkill(string skillId, LuaBattleContext context)
+{
+    // Mượn 1 máy ảo rảnh rỗi từ hồ (nếu 64 máy đang bận cả mới phải biên dịch thêm máy mới)
+    var vm = pool.TryTake(out var pooled) ? pooled : CompileVm(skillId, luaCode);
+    var healthy = true;
+    try
+    {
+        vm.Script.Call(vm.OnCastFunc, context);
+    }
+    catch { healthy = false; throw; }
+    finally
+    {
+        // Chỉ trả máy ảo khỏe mạnh về lại hồ để trận khác dùng tiếp!
+        if (healthy && pool.Count < MaxPoolSizePerSkill)
+            pool.Add(vm);
+    }
+}`, [
+              '<strong>Tại sao không dùng chung 1 biến <code>Script</code> duy nhất cho mọi luồng?</strong> Vì máy ảo <code>MoonSharp.Interpreter.Script</code> <strong>KHÔNG an toàn đa luồng</strong> (2 trận đánh gọi vào cùng 1 <code>Script</code> một lúc sẽ đè ngăn xếp của nhau gây nổ lỗi!). Cho mỗi luồng <em>mượn độc quyền 1 máy ảo từ <code>ConcurrentBag</code>, chạy xong trả lại</em> vừa nhanh vừa an toàn tuyệt đối 100%!'
+            ])}
+          </div>
+        `)}
+
+        ${quizSection('ch07', [
+          {
+            question: 'Tại sao LuaSkillRunner lại dùng ConcurrentBag<CompiledSkillVm> (Object Pool) thay vì dùng 1 biến static Script duy nhất cho toàn bộ Server?',
+            options: [
+              'Vì 1 đối tượng MoonSharp Script không thể chạy 2 luồng cùng một lúc (không thread-safe), nhưng nếu mỗi lượt đánh lại new Script() + biên dịch lại chuỗi Lua từ đầu thì quá tốn CPU và RAM. Object Pool giải quyết trọn vẹn cả hai!',
+              'Vì C# không cho phép khai báo biến static.',
+              'Vì file .lua tự xóa sau mỗi lần chạy.'
+            ],
+            correct: 0,
+            explanation: 'Bạn có thể xem bài test Simulate_ConcurrentBattlesWithLuaVmPool_RemainsThreadSafeAndDeterministic trong TurnBasedCombatEngineTests.cs: chạy 20 trận chiến song song cùng lúc nhờ VM Pool vẫn cho kết quả chính xác tuyệt đối!'
+          }
+        ])}
+      `;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 08: GACHA PITY, SHOP PERIODKEY, EVENT BUS & FAN-OUT MAIL
+    // =========================================================================
+    function renderCh08(el) {
+      el.innerHTML = `
+        ${card('1. Giải phẫu trọn vẹn GachaService: Bảo Hiểm Pity, Quy Đổi Tướng Trùng & Phát Loa 5★', '🌟', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mở ${fileTag('Modules/Gacha/GachaRoller.cs')} và ${fileTag('Modules/Gacha/GachaService.cs')}, một lượt quay Gacha chuyên nghiệp xử lý tới <strong>5 nghiệp vụ liên hoàn</strong> trong cùng 1 Transaction:</p>
+          <ol class="list-decimal pl-5 space-y-1 text-xs">
+            <li>Kiểm tra &amp; trừ Kim Cương (<code>cost = banner.CostGemsPerPull * count</code>) + ghi Sổ cái <code>CurrencyLedger</code>.</li>
+            <li>Đọc bộ đếm <code>PityCounter</code> riêng của từng Banner trong bảng <code>PlayerGachaPities</code>.</li>
+            <li>Quay từng lượt qua <code>GachaRoller.RollSingle(...)</code>: từ lượt 7 cộng dồn <code>+15%</code> (Soft Pity), chạm lượt 10 ép <code>100%</code> ra 5★ (Hard Pity) và đưa <code>PityCounter</code> về <code>0</code>!</li>
+            <li><strong>Xử lý quay trùng (Duplicate Conversion):</strong> Vì bảng <code>PlayerHeroes</code> có ràng buộc <code>Unique(PlayerId, HeroTemplateId)</code> (mỗi tướng chỉ sở hữu 1 bản), nếu quay trúng tướng đã có trong đội, Server tự động quy đổi thành <strong>Đá Cường Hóa</strong> cộng thẳng vào túi đồ!</li>
+            <li>Phát sự kiện <code>GachaSummonedEvent</code> cho Nhiệm vụ hằng ngày + Nếu nổ 5★ thì gọi <code>broadcaster.BroadcastAnnouncementAsync</code> bắn thông báo chúc mừng lên màn hình toàn server!</li>
+          </ol>
+
+          ${codeBlock('Modules/Gacha/GachaRoller.cs', 'C#',
+`public static double CalculateFiveStarRate(BannerConfig banner, int nextPullNumber)
+{
+    if (nextPullNumber >= banner.HardPity) return 1.0; // Lượt 10: 100% nổ 5★!
+
+    if (nextPullNumber >= banner.SoftPityStart) // Lượt 7, 8, 9: 20% -> 35% -> 50%
+    {
+        var steps = nextPullNumber - banner.SoftPityStart + 1;
+        return Math.Min(1.0, banner.BaseFiveStarRate + steps * banner.SoftPityRateStep);
+    }
+
+    return banner.BaseFiveStarRate; // Lượt 1..6: 5%
+}`, [
+            'Toàn bộ hằng số (<code>BaseFiveStarRate = 0.05</code>, <code>SoftPityStart = 7</code>, <code>HardPity = 10</code>) đều nằm trong <code>Data/MasterData/banners.json</code> để vận hành tạo thêm Banner sự kiện mới không cần sửa code!'
+          ])}
+
+          <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>Bộ đếm Pity: <strong id="pityCounterText" class="font-mono text-sm text-[var(--primary)]">0 / 10</strong> • Tỉ lệ 5★ phát tiếp theo: <strong id="nextRateText" class="font-mono text-sm text-[var(--success)]">5%</strong></div>
+              <div class="flex gap-2">
+                <button onclick="doSimPull(1)" class="px-3 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">🎲 Quay x1</button>
+                <button onclick="doSimPull(10)" class="px-3 py-1.5 rounded-lg font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">✨ Quay x10</button>
+                <button onclick="resetSimPull()" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] cursor-pointer">↺ Reset</button>
+              </div>
+            </div>
+            <div id="gachaSimResults" class="flex flex-wrap gap-1.5 min-h-8 items-center text-[var(--muted-foreground)]"></div>
+          </div>
+        `)}
+
+        ${card('2. Ba mẫu thiết kế kinh điển: PeriodKey Reset, In-Process Event Bus & Fan-out on Read', '🏛️', `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${codeBlock('1. PeriodKey Reset (Modules/Shop/ShopService.cs)', 'C#',
+`var periodKey = DateTime.UtcNow.ToString("yyyy-MM-dd"); // vd: "2026-11-29"
+
+// Bảng PlayerShopPurchases đánh Unique Index trên bộ 3 cột:
+// (PlayerId, ShopItemId, PeriodKey)
+var purchase = await db.PlayerShopPurchases.FirstOrDefaultAsync(
+    p => p.PlayerId == playerId
+      && p.ShopItemId == shopItem.Id
+      && p.PeriodKey == periodKey, ct);`, [
+              'Dùng chung kỹ thuật <code>PeriodKey</code> này cho cả <strong>Shop hằng ngày</strong> và <strong>Quest hằng ngày</strong>! Muốn làm Nhiệm vụ Tuần chỉ cần đổi chuỗi thành <code>"2026-W48"</code>, Nhiệm vụ Tháng đổi thành <code>"2026-11"</code>!'
+            ])}
+
+            ${codeBlock('2. Domain Event Bus trong cùng Transaction (ShopService.cs)', 'C#',
+`await db.SaveChangesAsync(ct); // Lưu lượt mua Shop
+
+// Phát sự kiện -> QuestEventHandlers cộng tiến độ nhiệm vụ "Mua 1 món đồ"
+await eventBus.PublishAsync(new ShopPurchasedEvent(playerId, shopItem.Id, request.Quantity, nowUtc), ct);
+
+// Lưu luôn tiến độ Quest và chốt CHUNG trong 1 Transaction duy nhất!
+await db.SaveChangesAsync(ct);
+await tx.CommitAsync(ct);`, [
+              'Vì <code>InProcessGameEventBus</code> và <code>QuestService</code> cùng chia sẻ 1 <code>GameDbContext</code> Scoped trong request đó, nên việc mua đồ và tăng tiến độ nhiệm vụ <strong>cùng thành công hoặc cùng hoàn tác</strong> 100%!'
+            ])}
+          </div>
+
+          ${codeBlock('3. Fan-out on Read cho Hòm Thư Toàn Server (Modules/Mail/MailService.cs)', 'C#',
+`// SO SÁNH KHI GỬI THƯ ĐỀN BÙ BẢO TRÌ CHO 1.000.000 TÀI KHOẢN:
+// ❌ Fan-out on Write: INSERT 1.000.000 dòng vào bảng PlayerMails -> Mất 30 giây, tốn hàng trăm MB ổ cứng!
+// ✅ Fan-out on Read (Cách LearnBackend làm):
+//    - Admin chỉ INSERT đúng 1 dòng vào bảng GlobalMails.
+//    - Khi người chơi mở hòm thư: lấy GlobalMails còn hạn ghép với bảng PlayerGlobalMailClaims!
+//    - Khi bấm Nhận Quà: INSERT 1 dòng vào PlayerGlobalMailClaims (có Unique Index chống nhận 2 lần!).
+
+var alreadyClaimed = await db.PlayerGlobalMailClaims
+    .AnyAsync(c => c.PlayerId == playerId && c.GlobalMailId == mailId, ct);
+if (alreadyClaimed)
+    throw new GameException("MAIL_ALREADY_CLAIMED", "Bạn đã nhận quà từ thư này rồi.");`, [
+            'Đây chính là câu hỏi thiết kế hệ thống (System Design) cực kỳ hay gặp khi phỏng vấn vị trí Backend cho ứng dụng đông người dùng (thông báo Shopee, thư toàn server Genshin Impact...).'
+          ])}
+        `)}
+
+        ${quizSection('ch08', [
+          {
+            question: 'Tại sao khi gửi thư đền bù bảo trì cho toàn bộ 2 triệu người chơi, mô hình Fan-out on Read (GlobalMails + PlayerGlobalMailClaims) lại vượt trội hơn hẳn việc tạo 2 triệu dòng thư riêng?',
+            options: [
+              'Vì tạo thư toàn server chỉ tốn đúng 1 dòng INSERT tức thời, và 80% tài khoản không còn hoạt động sẽ không bao giờ làm tốn thêm bất kỳ dòng dữ liệu nào trong bảng PlayerGlobalMailClaims!',
+              'Vì SQL không cho phép bảng có quá 10.000 dòng.',
+              'Vì GlobalMails không cần lưu trên ổ cứng.'
+            ],
+            correct: 0,
+            explanation: 'Chi phí lưu trữ chỉ phát sinh tỉ lệ thuận với số người thực sự online và bấm nhận quà (Active Users), thay vì phình to theo tổng số tài khoản từng đăng ký từ lúc mở game.'
+          }
+        ])}
+      `;
+      refreshGachaSimUI();
+    }
+
+    // =========================================================================
+    // CHƯƠNG 09: ARENA ELO, KHÓA LẠC QUAN BOSSVERSION & SIGNALR WEBSOCKET
+    // =========================================================================
+    function renderCh09(el) {
+      el.innerHTML = `
+        ${card('1. Đấu Trường PvP Bất Đồng Bộ (Async PvP) & Toán Học Điểm Elo', '🏆', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mở ${fileTag('Modules/Arena/ArenaService.cs')} & ${fileTag('Modules/Arena/EloCalculator.cs')}: Trong game di động, nếu bắt 2 người phải online cùng lúc mới ghép trận được thì lúc 3 giờ sáng người chơi sẽ chờ mỏi mòn không tìm được ai. <strong>Async PvP</strong> giải quyết bằng cách dựng đội hình phòng thủ của đối thủ từ Database ra đánh tự động:</p>
+          ${codeBlock('Modules/Arena/ArenaService.cs & EloCalculator.cs', 'C#',
+`// 1. Tìm 3 người chơi thật có điểm Elo gần mình nhất (độ chênh lệch |Rating_Họ - Rating_Mình| nhỏ nhất):
+var realOpponents = await db.Players.AsNoTracking()
+    .Where(p => p.Id != playerId)
+    .OrderBy(p => Math.Abs(p.ArenaRating - me.ArenaRating))
+    .Take(3).ToListAsync(ct);
+
+// Nếu server mới mở chưa đủ 3 người -> Tự động bù thêm Bot (bot_silver, bot_flame...) để luôn có người đánh!
+
+// 2. Công thức Elo chuẩn quốc tế (K-Factor = 32):
+var expectedAttacker = 1.0 / (1.0 + Math.Pow(10.0, (defenderRating - attackerRating) / 400.0));
+var actualAttacker = attackerWon ? 1.0 : 0.0;
+var attackerDelta = (int)Math.Round(32.0 * (actualAttacker - expectedAttacker));
+
+// Sàn bảo vệ: không bao giờ để điểm Elo tụt xuống dưới 100
+attacker.ArenaRating = Math.Max(100, attacker.ArenaRating + attackerDelta);`, [
+            'Nếu bạn (<code>1000 Elo</code>) đánh thắng cao thủ (<code>1400 Elo</code>): <code>expectedAttacker ≈ 0.09</code> -> bạn được cộng tới <strong>+29 điểm</strong>! Ngược lại nếu cao thủ thắng bạn thì chỉ được cộng tối thiểu <strong>+5 điểm</strong>.'
+          ])}
+        `)}
+
+        ${card('2. So Sánh Kinh Điển: Khóa Bi Quan (Pessimistic) vs Khóa Lạc Quan (Optimistic Concurrency)', '🐉', `
+          <p class="text-xs text-[var(--muted-foreground)]">Ở Chương 6 ta đã học <code>PlayerLock</code> (Khóa Bi Quan: khóa cửa trước rồi mới cho vào). Vậy tại sao khi đánh <strong>Boss Bang Hội</strong> (${fileTag('Modules/Guild/GuildService.cs')}) ta lại dùng <strong>Khóa Lạc Quan (<code>[ConcurrencyCheck] BossVersion</code>)</strong>?</p>
+
+          ${conceptTable(
+            ['Loại khóa', 'Cơ chế hoạt động', 'Khi nào nên dùng?'],
+            [
+              ['<strong>Pessimistic Lock</strong><br/>(<code>PlayerLockMiddleware</code>)', 'Bắt xếp hàng từng người một ngay từ đầu ngoài cửa.', 'Tài nguyên cá nhân (Ví tiền của 1 người) — ít người tranh chấp nhưng cần tuần tự tuyệt đối qua nhiều bảng.'],
+              ['<strong>Optimistic Concurrency</strong><br/>(<code>[ConcurrencyCheck] BossVersion</code>)', 'Cho cả 50 thành viên vào đánh trận song song thoải mái không ai phải chờ ai! Lúc lưu xuống DB mới đối chiếu số phiên bản <code>BossVersion</code>; ai chậm chân bị trùng mili-giây mới tự tính lại.', 'Tài nguyên chung của tập thể (Boss Bang, Kho Hàng Tồn Kho Shopee) — cho phép đọc/mô phỏng song song tốc độ cực cao!']
+            ]
+          )}
+
+          ${codeBlock('Modules/Guild/GuildService.cs (dòng 197–323 — Vòng lặp Retry Khóa Lạc Quan)', 'C#',
+`for (var attempt = 1; attempt <= 3; attempt++)
+{
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+    var guild = await db.Guilds.FirstOrDefaultAsync(g => g.Id == membership.GuildId, ct);
+    // Giả sử lúc đọc ra: BossCurrentHp = 200, BossVersion = 5
+
+    // ... Chạy mô phỏng trận đấu gây 250 sát thương ...
+    guild!.BossCurrentHp = Math.Max(0, guild.BossCurrentHp - damageDealt);
+    guild.BossVersion += 1; // Đẩy lên phiên bản 6!
+
+    try
+    {
+        // EF Core tự động sinh câu SQL kèm điều kiện kiểm tra phiên bản gốc:
+        // UPDATE "Guilds" SET "BossCurrentHp" = @p0, "BossVersion" = 6
+        // WHERE "Id" = @p1 AND "BossVersion" = 5;  <-- CHỐT CHẶN NẰM Ở ĐÂY!
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return response;
+    }
+    catch (DbUpdateConcurrencyException) when (attempt < 3)
+    {
+        // Nếu người khác vừa nâng BossVersion lên 6 trước mình -> câu UPDATE trả về 0 dòng -> văng lỗi vào đây!
+        await tx.RollbackAsync(ct);
+        db.ChangeTracker.Clear(); // Xóa sạch bản chụp cũ (BossVersion = 5) trong RAM để vòng lặp sau đọc lại bản mới!
+    }
+}`, [
+            '⚠️ <strong>Tại sao thiếu <code>db.ChangeTracker.Clear()</code> sẽ hỏng toàn tập?</strong> Vì theo mặc định, nếu một thực thể <code>Guild</code> đã nằm sẵn trong bộ nhớ đệm của <code>GameDbContext</code>, lần lặp <code>attempt = 2</code> gọi lại <code>db.Guilds.FirstOrDefaultAsync(...)</code> sẽ trả lại... đúng con <code>Guild</code> cũ rích đang kẹt ở <code>BossVersion = 5</code> và lại đâm đầu vào lỗi lần nữa!'
+          ])}
+
+          <button onclick="runBossConcurrencySim()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">⚔️ Chạy mô phỏng từng mili-giây khi A & B cùng kết liễu Boss</button>
+          <div id="bossSimBox" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-mono space-y-1.5">
+            <div class="text-[var(--muted-foreground)]">Bấm nút phía trên để quan sát câu lệnh SQL WHERE BossVersion = 5 chặn lỗi ăn giải đúp...</div>
+          </div>
+        `)}
+
+        ${card('3. WebSocket SignalR: Cách xác thực JWT & Chia 10 Kênh Chat chống bão O(N²)', '📡', `
+          <p class="text-xs text-[var(--muted-foreground)]">Khác với HTTP thông thường, chuẩn WebSocket trên trình duyệt web <strong>không cho phép</strong> gắn header tùy ý <code>Authorization: Bearer ...</code> lúc bắt tay mở kết nối! Hãy xem ${fileTag('Program.cs')} và ${fileTag('Hubs/GameHub.cs')} phối hợp giải quyết bài toán này như thế nào:</p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            ${codeBlock('Program.cs (dòng 82–94 — Đọc JWT từ Query String cho WebSocket)', 'C#',
+`options.Events = new JwtBearerEvents
+{
+    OnMessageReceived = context =>
+    {
+        // Khi Client kết nối tới: ws://.../hubs/game?access_token=eyJhbG...
+        var accessToken = context.Request.Query["access_token"];
+        var path = context.HttpContext.Request.Path;
+
+        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+        {
+            context.Token = accessToken; // Đưa vào bộ giải mã JWT chuẩn!
+        }
+        return Task.CompletedTask;
+    }
+};`, [
+              'Chỉ mở cho đường dẫn bắt đầu bằng <code>/hubs</code>, giữ nguyên chuẩn bảo mật Header cho mọi API <code>/api/*</code> còn lại!'
+            ])}
+
+            ${codeBlock('Hubs/GameHub.cs (Chia Group Kênh 1..10 & Chặn Spam 2 giây)', 'C#',
+`// Bài toán Bão Mạng O(N²):
+// - 10.000 người chung 1 phòng: 100 tin/giây * 10.000 người nhận = 1.000.000 gói tin/giây!
+// - Chia đều vào 10 Kênh (1.000 người/kênh): 10 tin/giây * 1.000 = chỉ 10.000 gói/kênh!
+
+public async Task JoinChatChannel(int channelId)
+{
+    var safeChannel = Math.Clamp(channelId, 1, 10);
+    await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"world_ch_{oldChannel}");
+    await Groups.AddToGroupAsync(Context.ConnectionId, $"world_ch_{safeChannel}");
+}
+
+// Khi gửi tin nhắn: chỉ phát trong nhóm kênh đang đứng!
+await Clients.Group($"world_ch_{channelId}").SendAsync("ReceiveWorldChat", payload);`, [
+              'Các thông báo cực hiếm và quan trọng (như <em>Nổ tướng 5★</em> hoặc <em>Hạ gục Guild Boss</em>) mới phát toàn server qua <code>Clients.All</code>, còn chat liên tục thì đi theo từng <code>Clients.Group</code>!'
+            ])}
+          </div>
+        `)}
+
+        ${quizSection('ch09', [
+          {
+            question: 'Trong vòng lặp retry của GuildService.AttackBossAsync, chuyện gì xảy ra nếu ta xóa dòng db.ChangeTracker.Clear() trong khối catch (DbUpdateConcurrencyException)?',
+            options: [
+              'Code chạy nhanh hơn và vẫn đúng.',
+              'Ở lần thử lại thứ 2 và thứ 3, GameDbContext vẫn giữ nguyên bản ghi Guild cũ (có BossVersion cũ) trong bộ nhớ đệm nên tiếp tục ném DbUpdateConcurrencyException cho đến khi hết cả 3 lượt retry và báo lỗi thất bại!',
+              'Database tự động xóa bảng Guilds.'
+            ],
+            correct: 1,
+            explanation: 'EF Core áp dụng Identity Resolution: nếu thực thể cùng khóa chính đã được track trong DbContext, truy vấn lại từ DB sẽ không ghi đè các thuộc tính đang chờ lưu trừ khi ta gọi ChangeTracker.Clear() (hoặc ReloadAsync).'
+          }
+        ])}
+      `;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 10: SCALE-OUT 10.000+ CCU VỚI POSTGRESQL, REDIS & DOCKER
+    // =========================================================================
+    function renderCh10(el) {
+      el.innerHTML = `
+        ${card('1. Bốn thứ vỡ vụn ngay lập tức khi nâng từ 1 Máy chủ lên Nhiều Máy chủ', '🌩️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Khi game đạt 10.000+ người chơi cùng lúc (CCU), 1 máy chủ không gánh nổi nữa nên ta chạy <strong>4 bản sao Game Server (Node 1..4)</strong> đằng sau bộ chia tải (Load Balancer). Ngay khoảnh khắc bật máy thứ 2 lên, nếu vẫn dùng bộ nhớ RAM cục bộ thì <strong>4 tai họa xảy ra lập tức</strong>:</p>
+          ${conceptTable(
+            ['Thành phần', 'Chuyện gì hỏng khi có Server #1 và Server #2?', 'Giải pháp chuẩn trong Stage 4B'],
+            [
+              ['1. Cơ sở dữ liệu', 'File <code>game.db</code> của SQLite nằm trên ổ cứng riêng của Server #1 -> Server #2 không đọc/ghi chung được và SQLite khóa cả file khi ghi.', 'Chuyển sang máy chủ <strong>PostgreSQL 16</strong> độc lập (${fileTag("Program.cs")} dòng 43–47).'],
+              ['2. Khóa người chơi', 'Hacker gửi Request A vào Server #1, Request B rơi sang Server #2 -> 2 RAM riêng biệt không biết nhau, <strong>lỗi nhân đôi đồ tái xuất!</strong>', '<strong><code>RedisPlayerLockManager</code></strong>: Xin khóa tập trung trên Redis bằng <code>SET NX PX</code> + Lua Script.'],
+              ['3. Chống bấm đúp', 'Lần bấm 1 lưu cache ở RAM Server #1, lúc mạng lag gửi lại rơi vào Server #2 -> Server #2 chưa có cache nên trừ tiền lần 2!', '<strong><code>RedisIdempotencyStore</code></strong>: Lưu kết quả <code>2xx</code> lên Redis dùng chung cho cả 4 máy chủ.'],
+              ['4. Chat WebSocket', 'Người A nối ống WebSocket vào Server #1, Người B nối vào Server #2 -> A chat B câm lặng không nhận được!', '<strong><code>SignalR Redis Backplane</code></strong>: Redis tự động bắc cầu phát tin nhắn xuyên qua cả 4 máy chủ!']
+            ]
+          )}
+        `)}
+
+        ${card('2. Giải phẫu Khóa Phân Tán Redis (SET NX PX + Kịch bản Lua Mở Khóa An Toàn)', '🔑', `
+          ${codeBlock('Infrastructure/Redis/RedisPlayerLockManager.cs', 'C# + Redis Lua',
+`private static readonly TimeSpan LockTtl = TimeSpan.FromSeconds(10);
+
+// Kịch bản Lua chạy NGUYÊN TỬ (không ai xen ngang được) ngay bên trong Redis:
+// "Nếu giá trị ổ khóa hiện tại đúng bằng mã thẻ của tôi (ARGV[1]) thì mới xóa (DEL)!"
+private const string SafeUnlockLuaScript = """
+    if redis.call("get", KEYS[1]) == ARGV[1] then
+        return redis.call("del", KEYS[1])
+    else
+        return 0
+    end
+    """;
+
+public async Task<IDisposable> AcquireAsync(Guid playerId, CancellationToken ct = default)
+{
+    var lockKey = $"lock:player:{playerId:N}";
+    var lockToken = Guid.NewGuid().ToString("N"); // Mã thẻ định danh riêng cho đúng lượt khóa này!
+
+    // StringSetAsync với When.NotExists tương đương lệnh Redis:
+    // SET lock:player:abc... <lockToken> NX PX 10000
+    var acquired = await db.StringSetAsync(lockKey, lockToken, LockTtl, When.NotExists);
+    if (acquired)
+        return new RedisLockReleaser(db, lockKey, lockToken);
+    ...
+}`, [
+            '<strong>Giải thích 2 tham số vàng <code>NX</code> và <code>PX 10000</code>:</strong> <code>NX</code> (Not Exists) đảm bảo nếu có 10 máy chủ cùng xin khóa 1 lúc, Redis chỉ trả <code>true</code> cho đúng 1 máy duy nhất. <code>PX 10000</code> đặt hẹn giờ tự hủy sau 10 giây — phòng trường hợp Máy chủ #1 vừa lấy khóa xong thì cháy nổ mất điện, người chơi cũng chỉ phải đợi 10 giây là khóa tự tan biến chứ không bị kẹt tài khoản vĩnh viễn!',
+            '<strong>Tại sao mở khóa phải kiểm tra <code>lockToken</code> bằng Lua?</strong> Nếu Máy #1 bị treo GC 11 giây (khóa 10s đã hết hạn và Máy #2 vừa lấy khóa mới hợp lệ), lúc Máy #1 tỉnh dậy nếu gọi lệnh <code>DEL</code> mù quáng sẽ <strong>phá tung ổ khóa đang bảo vệ Máy #2</strong>!'
+          ])}
+        `)}
+
+        ${card('3. Phòng Thí Nghiệm Hiệu Năng: SQL COUNT(*) vs Redis ZSET Leaderboard & Docker Multi-stage', '📊', `
+          <p class="text-xs text-[var(--muted-foreground)]">Kéo thanh trượt số lượng người chơi dưới đây để so sánh số phép tính mà SQL truyền thống phải làm so với cấu trúc dữ liệu <strong>Sorted Set (<code>ZSET</code>)</strong> trong ${fileTag('Modules/Arena/IArenaLeaderboardStore.cs')}:</p>
+
+          <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-3 text-xs">
+            <label class="font-semibold block">👥 Quy mô tổng số người chơi trong Bảng Xếp Hạng: <span id="scaleUsersLabel" class="text-[var(--primary)] font-mono">1.000.000 người</span></label>
+            <input id="scaleSlider" type="range" min="1" max="6" value="5" oninput="updateScaleSim()" class="w-full accent-[var(--primary)] cursor-pointer" />
+            <div id="scaleSimOut" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          ${codeBlock('Dockerfile (Kỹ thuật Multi-Stage Build chuẩn Production)', 'Dockerfile',
+`# TẦNG 1 (Nhà xưởng nặng ~900MB): Chứa bộ biên dịch SDK đầy đủ để dịch code C# ra file .dll
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY LearnBackend.csproj ./
+RUN dotnet restore
+COPY . ./
+RUN dotnet publish LearnBackend.csproj -c Release -o /app/publish /p:UseAppHost=false
+
+# TẦNG 2 (Sản phẩm xuất xưởng siêu nhẹ ~220MB): Chỉ chứa Runtime để chạy, bỏ lại toàn bộ máy móc biên dịch!
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish ./
+COPY Data ./Data
+ENTRYPOINT ["dotnet", "LearnBackend.dll"]`, [
+            'Mẹo tối ưu tốc độ build Docker ở dòng 5–6: Copy riêng file <code>LearnBackend.csproj</code> chạy <code>dotnet restore</code> TRƯỚC khi copy toàn bộ code <code>.cs</code> -> Nhờ Docker Layer Cache, những lần sửa code sau không bao giờ phải tải lại thư viện NuGet từ Internet nữa!'
+          ])}
+        `)}
+
+        ${quizSection('ch10', [
+          {
+            question: 'Trong RedisPlayerLockManager, nếu chỉ gọi lệnh SET lock:player:123 token NX (mà QUÊN đặt thời gian tự hết hạn TTL 10 giây), thảm họa gì có thể xảy ra trên môi trường thật?',
+            options: [
+              'Redis từ chối không lưu.',
+              'Nếu máy chủ vừa giữ khóa xong thì bị sập nguồn hoặc khởi động lại trước khi kịp chạy hàm Dispose(), khóa đó sẽ nằm vĩnh viễn trên Redis và người chơi đó không bao giờ bấm được bất kỳ nút nào nữa (Deadlock vĩnh viễn)!',
+              'Khóa sẽ tự xóa sau 1 mili-giây.'
+            ],
+            correct: 1,
+            explanation: 'Mọi khóa phân tán (Distributed Lock) trong hệ thống thực tế bắt buộc phải đi kèm TTL (Time-To-Live) để tự phục hồi khi một node mạng hoặc máy chủ chết đột ngột.'
+          }
+        ])}
+      `;
+      updateScaleSim();
+    }
+
+    function updateScaleSim() {
+      const tiers = [1_000, 10_000, 100_000, 500_000, 1_000_000, 5_000_000];
+      const idx = parseInt(document.getElementById('scaleSlider')?.value || '5', 10) - 1;
+      const n = tiers[idx];
+      document.getElementById('scaleUsersLabel').textContent = `${n.toLocaleString('vi-VN')} người chơi`;
+      const logSteps = Math.ceil(Math.log2(n));
+      const sqlMs = Math.max(1, Math.round(n / 18000));
+
+      document.getElementById('scaleSimOut').innerHTML = `
+        <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">🐢 Đếm trên SQL (COUNT WHERE Rating &gt; me)</div>
+          <div>Số mục phải duyệt: <strong class="font-mono">~${Math.round(n / 2).toLocaleString('vi-VN')} mục</strong></div>
+          <div class="text-[var(--muted-foreground)]">Thời gian ước tính mỗi lần mở BXH: <strong>~${sqlMs} ms</strong> (1.000 người cùng mở là nghẽn CPU DB!)</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--card)] border border-success-soft tint-success space-y-1">
+          <div class="font-bold text-[var(--success)]">⚡ Redis Sorted Set (ZREVRANK O(log N))</div>
+          <div>Số bước nhảy trên SkipList: <strong class="font-mono">Chỉ ~${logSteps} bước so sánh!</strong></div>
+          <div class="text-[var(--muted-foreground)]">Thời gian thực tế: <strong>&lt; 0.2 ms</strong> (Nhanh như chớp bất chấp quy mô triệu người!)</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // CHƯƠNG 11: STAGE 5A (NUMERIC 5 TẦNG, COMBAT PIPELINES & CONDITION AST)
+    // =========================================================================
+    function renderCh11(el) {
+      el.innerHTML = `
+        ${card('1. Giải phẫu Bảng Chỉ Số 5 Tầng (NumericStatSheet — Tinh hoa từ ET Framework)', '🧮', `
+          <p class="text-xs text-[var(--muted-foreground)]">Trong game nhập vai, chỉ số Tấn Công (<code>ATK</code>) của một vị tướng được ghép từ hàng chục nguồn: <em>Chỉ số gốc của Tướng + Tăng trưởng theo Level + Kiếm + Nhẫn 5★ (+% ATK) + Buff đồng đội (+25% ATK) + Debuff từ Boss (-20% ATK)</em>. Hãy xem ${fileTag('Common/Numeric/NumericStatSheet.cs')} giải quyết bài toán này sạch sẽ như thế nào:</p>
+
+          ${codeBlock('Common/Numeric/NumericStatSheet.cs (Toán học số nguyên Basis Points 5 tầng)', 'C#',
+`public const int BasisPoints = 10_000; // Quy ước: 10.000 bp = 100%, 1.000 bp = 10%, 800 bp = 8%
+
+private int ComputeStat(StatType stat)
+{
+    long baseVal = _baseValues[(int)stat];
+    long add = 0, pctBp = 0, finalAdd = 0, finalPctBp = 0;
+
+    foreach (var mod in _modifiers)
+    {
+        if (mod.Stat != stat) continue;
+        switch (mod.Layer)
+        {
+            case StatLayer.Add:      add += mod.Value; break;
+            case StatLayer.Pct:      pctBp += mod.Value; break;
+            case StatLayer.FinalAdd: finalAdd += mod.Value; break;
+            case StatLayer.FinalPct: finalPctBp += mod.Value; break;
+        }
+    }
+
+    // Chặn giảm tối đa -90% (-9000 bp) để dính nhiều Debuff chồng nhau không bị âm chỉ số!
+    pctBp = Math.Max(-9_000L, pctBp);
+    finalPctBp = Math.Max(-9_000L, finalPctBp);
+
+    var basePlusAdd    = Math.Max(0L, baseVal + add);
+    var afterPct       = basePlusAdd + (basePlusAdd * pctBp) / BasisPoints;
+    var beforeFinalPct = Math.Max(0L, afterPct + finalAdd);
+    var finalValue     = beforeFinalPct + (beforeFinalPct * finalPctBp) / BasisPoints;
+
+    return (int)Math.Clamp(finalValue, stat == StatType.Def ? 0L : 1L, int.MaxValue);
+}`, [
+            '<strong>Tại sao dùng số nguyên <code>long</code> với <code>10_000 Basis Points</code> thay vì <code>float / double</code>?</strong> Vì trên các dòng chip CPU khác nhau (Intel x64 vs ARM điện thoại), phép tính số thực dấu phẩy động có thể lệch ở chữ số thập phân thứ 15 làm phá vỡ tính tất định (Determinism) của hệ thống Replay trận đấu!',
+            'Mọi chỉ số đã tính xong được cất sẵn trong mảng <code>_cachedFinals[4]</code> — đọc <code>unit.Atk</code> chỉ mất <strong>O(1)</strong>; chỉ khi nào gắn/gỡ Buff mới tính lại đúng chỉ số bị ảnh hưởng và phát sự kiện <code>StatChanged</code>!'
+          ])}
+
+          <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="font-semibold">🎮 Bàn thử nghiệm Numeric 5 tầng trực tiếp:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded bg-[var(--card)] border border-[var(--card-border)] cursor-pointer">
+                <input type="checkbox" id="numLv3" checked onchange="calcNumericSim()" class="accent-[var(--primary)]" />
+                <span>⬆️ Tướng Lv.3 (<code>Pct: +2000 bp = +20%</code> trên Base 200)</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-[var(--card)] border border-[var(--card-border)] cursor-pointer">
+                <input type="checkbox" id="numRing" checked onchange="calcNumericSim()" class="accent-[var(--primary)]" />
+                <span>💍 Nhẫn Lửa 5★ (<code>FinalAdd: +60</code> & <code>FinalPct: +1000 bp</code>)</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-[var(--card)] border border-[var(--card-border)] cursor-pointer">
+                <input type="checkbox" id="numBuff" onchange="calcNumericSim()" class="accent-[var(--primary)]" />
+                <span>🔥 Buff Cuồng Nộ (<code>FinalPct: +2500 bp = +25%</code>)</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-[var(--card)] border border-[var(--card-border)] cursor-pointer">
+                <input type="checkbox" id="numDebuff" onchange="calcNumericSim()" class="accent-[var(--primary)]" />
+                <span>❄️ Debuff Suy Yếu (<code>FinalPct: -2000 bp = -20%</code>)</span>
+              </label>
+            </div>
+            <div id="numericSimOut" class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)] font-mono"></div>
+          </div>
+        `)}
+
+        ${card('2. Giải phẫu Hookable Pipeline<TMessage> & CombatPipelines (Tinh hoa từ Edelstein)', '⛓️', `
+          <p class="text-xs text-[var(--muted-foreground)]">Mở ${fileTag('Common/Pipelines/Pipeline.cs')} & ${fileTag('Modules/Battle/Engine/CombatPipelines.cs')}: Thay vì nhồi 500 dòng <code>if (hasInvulnerable) ... else if (hasShield) ... if (hp &lt;= 0 &amp;&amp; hasPhoenixRebirth) ...</code> vào chung 1 hàm gây rối loạn, ta tách mỗi hiệu ứng thành một mắt xích <strong><code>IPipelinePlug&lt;TMessage&gt;</code></strong> độc lập:</p>
+
+          ${codeBlock('Common/Pipelines/Pipeline.cs (Cách giữ thứ tự FIFO tất định bằng Sequence)', 'C#',
+`private sealed record Part(int Priority, long Sequence, bool IsDefaultAction, IPipelinePlug<TMessage> Plug);
+
+// So sánh theo Priority tăng dần; nếu trùng Priority thì so sánh theo Sequence lúc đăng ký!
+private static readonly IComparer<Part> PartComparer = Comparer<Part>.Create(static (a, b) =>
+{
+    var cmp = a.Priority.CompareTo(b.Priority);
+    return cmp != 0 ? cmp : a.Sequence.CompareTo(b.Sequence);
+});
+
+public IPipelineContext Process(TMessage message)
+{
+    var ctx = new PipelineContext();
+    foreach (var part in _parts)
+    {
+        if (ctx.IsDefaultActionRequested && !part.IsDefaultAction) continue;
+        part.Plug.Handle(ctx, message);
+        if (ctx.IsCancelled) break; // <-- Plug trước gọi ctx.Cancel() là dừng toàn bộ các Plug phía sau!
+        if (ctx.IsDefaultActionRequested && part.IsDefaultAction) break;
+    }
+    return ctx;
+}`, [
+            '<strong>Chi tiết kỹ thuật cực hay ở <code>PartComparer</code>:</strong> Trong C#, <code>SortedSet&lt;T&gt;</code> coi 2 phần tử có hàm <code>CompareTo == 0</code> là trùng lặp và <strong>âm thầm vứt bỏ phần tử thứ hai</strong>! Nhờ gắn thêm số thứ tự <code>Sequence</code> tăng dần làm tiêu chí phụ, dù bạn gắn 5 Plug cùng có <code>Priority = 500</code> thì cả 5 đều được giữ đủ và chạy đúng thứ tự trước-sau 100%!'
+          ])}
+
+          <div class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-3 text-xs">
+            <div class="font-semibold">🎮 Mô phỏng Dây Chuyền Sát Thương &amp; Hồi Sinh:</div>
+            <div class="flex flex-wrap gap-3">
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="plInvuln" class="accent-[var(--primary)]" /> ✨ Bất tử (Priority 100)</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="plShield" checked class="accent-[var(--primary)]" /> 🛡️ Khiên Thánh 120 (Priority 500)</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="plRevive" checked class="accent-[var(--primary)]" /> 🐦‍🔥 Ấn Hồi Sinh 35% (BeforeDeath)</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="plThorns" checked class="accent-[var(--primary)]" /> 🌵 Giáp Gai 20% (Priority 1200)</label>
+            </div>
+            <button onclick="runPipelineSim()" class="px-3.5 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">🐉 Cho Trùm Rồng phun lửa 500 DMG vào Tướng (200/1000 HP, 100 DEF)</button>
+            <div id="pipelineSimOut" class="space-y-1.5 font-mono"></div>
+          </div>
+        `)}
+
+        ${card('3. Giải phẫu Trình Biên Dịch Mini ConditionEvaluator (3 Bước: Tokenizer -> Parser AST -> Cache)', '🧠', `
+          <p class="text-xs text-[var(--muted-foreground)]">Làm thế nào máy tính hiểu được chuỗi chữ <code>"player.level &gt;= 2 &amp;&amp; stage.cleared('stage_1_2')"</code> trong file JSON mà không cần dùng hàm đánh giá chậm chạp hay nguy hiểm? Mở ${fileTag('Common/Conditions/ConditionEvaluator.cs')} để xem cấu tạo chuẩn của một trình biên dịch thu nhỏ:</p>
+
+          ${conceptTable(
+            ['Giai đoạn', 'Đầu vào', 'Đầu ra', 'Vai trò trong ConditionEvaluator.cs'],
+            [
+              ['<strong>Bước 1: Tokenizer</strong><br/>(Cắt từ vựng)', 'Chuỗi thô: <code>"player.level >= 2 && guild.joined"</code>', 'Danh sách Token: <code>[Ident("player.level"), Gte, Number(2), And, Ident("guild.joined")]</code>', 'Quét từng ký tự một lần, gom chữ số, chuỗi trong dấu nháy đơn và các toán tử <code>&amp;&amp;</code>, <code>||</code>, <code>&gt;=</code>.'],
+              ['<strong>Bước 2: Recursive Descent Parser</strong>', 'Danh sách Token', 'Cây Cú Pháp Trừu Tượng (<strong>AST</strong>): nút gốc <code>AndNode</code> nối nhánh trái <code>ComparisonNode</code> và nhánh phải <code>TruthyValueNode</code>.', 'Tự động tôn trọng thứ tự ưu tiên toán học: Ngoặc tròn <code>(...)</code> &amp; Phủ định <code>!</code> cao nhất -> rồi tới <code>&amp;&amp;</code> -> thấp nhất là <code>||</code>!'],
+              ['<strong>Bước 3: Cache &amp; Validate</strong>', 'Cây AST bất biến', 'Lưu vào <code>ConcurrentDictionary&lt;string, BoolNode&gt;</code>', 'Chỉ phân tích chuỗi <strong>đúng 1 lần duy nhất lúc khởi động Server</strong>; hàng triệu lần kiểm tra sau chỉ duyệt vài nút trên RAM trong vài chục nano-giây!']
+            ]
+          )}
+        `)}
+
+        ${quizSection('ch11', [
+          {
+            question: 'Tướng có ATK = 300 trước khi vào trận. Trong trận nhận Buff +25% ATK (375 ATK), sau đó nhận thêm Debuff -20% ATK trên cùng tầng FinalPct. Theo công thức cộng dồn tầng FinalPct của NumericStatSheet, tổng FinalPct lúc này là bao nhiêu và khi cả 2 hiệu ứng hết hạn thì ATK về bao nhiêu?',
+            options: [
+              'Tổng FinalPct = +25% - 20% = +5% (ATK = 315); khi gỡ cả 2 SourceKey thì ATK quay về chính xác 300.',
+              'ATK bị lệch thành 299 do làm tròn hai lần liên tiếp.',
+              'Debuff ghi đè xóa mất vĩnh viễn chỉ số gốc của Tướng.'
+            ],
+            correct: 0,
+            explanation: 'Cộng các modifier cùng tầng (+2500 bp + (-2000 bp) = +500 bp = +5%) vừa tránh số nhân bùng nổ vô hạn, vừa đảm bảo khi RemoveModifiersBySource xóa hết buff/debuff thì tính lại từ Base ra đúng 300 tuyệt đối!'
+          }
+        ])}
+      `;
+      calcNumericSim();
+      runPipelineSim();
+    }
+
+    // =========================================================================
+    // CHƯƠNG 12: 7 DỰ ÁN THỰC HÀNH CÓ HƯỚNG DẪN CHI TIẾT & TỪ ĐIỂN 25 THUẬT NGỮ
+    // =========================================================================
+    const glossary = [
+      { term: 'API / REST Endpoint', def: 'Địa chỉ giao tiếp trên Server (kết hợp Method + Đường dẫn, vd POST /api/battle/run) để Client gửi JSON lên và nhận kết quả JSON về.' },
+      { term: 'Server-Authoritative', def: 'Nguyên tắc thiết kế Game Server nắm quyền phán quyết tối cao: không bao giờ tin số tiền hay sát thương do Client gửi lên.' },
+      { term: 'Middleware Pipeline', def: 'Chuỗi các trạm gác lồng nhau (mô hình búp bê Nga) kiểm tra mọi HTTP Request lúc đi vào và xử lý kết quả lúc quay ra.' },
+      { term: 'DTO (Data Transfer Object)', def: 'Các record/class gọn nhẹ chỉ dùng để đóng gói dữ liệu giao tiếp qua API, tách biệt khỏi cấu trúc bảng Entity của Database.' },
+      { term: 'Entity & EF Core (ORM)', def: 'Entity ánh xạ 1-1 với bảng SQL; EF Core giúp viết truy vấn LINQ bằng C# an toàn kiểu dữ liệu và tự chống lỗi SQL Injection.' },
+      { term: 'Change Tracker & AsNoTracking', def: 'Bộ theo dõi thay đổi của EF Core. Dùng .AsNoTracking() cho các truy vấn chỉ-đọc để giảm RAM và tăng tốc ~30%; bỏ AsNoTracking khi cần sửa rồi SaveChangesAsync().' },
+      { term: 'Database Index & Unique Index', def: 'Cấu trúc cây B-Tree giúp tìm kiếm dòng dữ liệu theo cột trong O(log N) thay vì quét cả bảng; Unique Index cấm trùng lặp ở tận tầng ổ cứng.' },
+      { term: 'ACID Transaction', def: 'Đảm bảo tính Nguyên tử (Atomicity): toàn bộ các thao tác cộng/trừ tiền và vật phẩm bên trong Transaction hoặc cùng thành công (Commit), hoặc cùng hoàn tác (Rollback).' },
+      { term: 'Currency Ledger (Sổ cái)', def: 'Bảng nhật ký chỉ-thêm-mới (Append-only) ghi lại mọi biến động số dư tiền tệ kèm lý do để kiểm toán và điều tra lỗi.' },
+      { term: 'PBKDF2 + Salt', def: 'Thuật toán băm mật khẩu chậm có chủ đích (100.000 vòng) kèm muối ngẫu nhiên, chống dò ngược mật khẩu kể cả khi lộ Database.' },
+      { term: 'JWT (JSON Web Token)', def: 'Thẻ căn cước điện tử gồm Header.Payload.Signature ký bằng khóa bí mật HMAC-SHA256 giúp xác thực người chơi mà không cần truy vấn DB.' },
+      { term: 'Refresh Token Rotation', def: 'Cơ chế bảo mật trong đó mỗi lần dùng Refresh Token xin cấp lại Access Token mới thì Refresh Token cũ lập tức bị hủy hiệu lực.' },
+      { term: 'Dependency Injection (DI)', def: 'Kỹ thuật đảo ngược điều khiển: các class nhận phụ thuộc qua hàm khởi tạo do khung ASP.NET Core tự quản lý vòng đời (Singleton / Scoped).' },
+      { term: 'Captive Dependency', def: 'Lỗi nghiêm trọng khi tiêm một dịch vụ ngắn hạn (Scoped như DbContext) vào bên trong một dịch vụ sống vĩnh viễn (Singleton).' },
+      { term: 'Lazy Calculation (Tính lười)', def: 'Không chạy bộ đếm ngầm cập nhật DB liên tục, mà chỉ lưu mốc thời gian cuối rồi tính bù theo công thức toán học ngay khi người chơi tương tác.' },
+      { term: 'Race Condition', def: 'Lỗi tranh chấp khi 2 luồng xử lý song song cùng đọc số dư cũ trước khi luồng kia kịp ghi số dư mới, gây nhân đôi vật phẩm hoặc âm tiền.' },
+      { term: 'Pessimistic Lock (Khóa bi quan)', def: 'Khóa tài nguyên trước khi vào xử lý (như SemaphoreSlim hoặc Redis SET NX PX trong PlayerLockMiddleware), bắt các yêu cầu cùng người chơi xếp hàng tuần tự.' },
+      { term: 'Optimistic Concurrency (Khóa lạc quan)', def: 'Cho phép nhiều người tính toán song song không khóa trước, nhưng đính kèm cột phiên bản ([ConcurrencyCheck] BossVersion) lúc UPDATE để phát hiện xung đột và tự thử lại.' },
+      { term: 'Idempotency (Tính lũy đẳng)', def: 'Tính chất đảm bảo thực hiện 1 giao dịch nhiều lần với cùng X-Idempotency-Key vẫn chỉ tạo ra tác động đúng 1 lần duy nhất.' },
+      { term: 'Deterministic Simulation', def: 'Mô phỏng tất định: dùng Random(seed) và toán học số nguyên để cùng đầu vào luôn cho ra diễn biến trận đấu giống hệt nhau 100%.' },
+      { term: 'Object Pool', def: 'Hồ tái sử dụng đối tượng đắt đỏ (như máy ảo Lua đã biên dịch trong ConcurrentBag) để giảm tải cấp phát bộ nhớ và thu gom rác (GC).' },
+      { term: 'Domain Event Bus', def: 'Cơ chế phát-nghe sự kiện nội bộ giúp các Module (Battle, Gacha, Shop -> Quest) phối hợp với nhau mà không phụ thuộc trực tiếp.' },
+      { term: 'Fan-out on Read', def: 'Kỹ thuật lưu 1 bản tin chung (GlobalMail) và ghép trạng thái đã đọc lúc người dùng mở xem, thay vì nhân bản hàng triệu dòng lúc gửi.' },
+      { term: 'Redis ZSET (Sorted Set)', def: 'Cấu trúc dữ liệu trên RAM của Redis kết hợp Hash Table và Skip List, cho phép cập nhật điểm và lấy thứ hạng trong O(log N) (< 1ms).' },
+      { term: 'AST (Abstract Syntax Tree)', def: 'Cây cú pháp trừu tượng biểu diễn cấu trúc logic của một biểu thức (như ConditionEvaluator) để thực thi cực nhanh nhiều lần trên RAM.' }
+    ];
+
+    function renderCh12(el) {
+      const exercises = [
+        {
+          title: 'Dự án Mini 1 (10 phút): Điều chỉnh Kinh tế Tân thủ & Kiểm tra Sổ Cái',
+          goal: 'Hiểu luồng đọc MasterData JSON -> AuthService.RegisterAsync -> bảng CurrencyLedgers.',
+          steps: '1. Mở Data/MasterData/game_rules.json đổi starterGold lên 5000. 2. Chạy lại dotnet run. 3. Đăng ký 1 tài khoản mới trên giao diện Web và bấm sang tab Sổ Cái (Ledger) kiểm tra dòng StarterBonus.',
+          file: 'Data/MasterData/game_rules.json',
+          lang: 'JSON',
+          code: `{
+  "starterGold": 5000,
+  "starterGems": 300,
+  "baseMaxStamina": 100,
+  "staminaPerLevel": 5,
+  "staminaRegenIntervalSeconds": 300,
+  "staminaRefillGemCost": 50,
+  "staminaRefillAmount": 60,
+  "baseExpPerLevel": 100
+}`
+        },
+        {
+          title: 'Dự án Mini 2 (20 phút): Tự thiết kế Tuyệt chiêu Lua mới "Lôi Đình Nhất Kích"',
+          goal: 'Thực hành viết kịch bản Lua gọi vào LuaBattleContext và kích hoạt CrowdControlPlug trong CombatPipelines.',
+          steps: '1. Tạo file Data/Scripts/Skills/skill_thunder_strike.lua theo mẫu dưới. 2. Mở Data/MasterData/heroes.json, thêm "skill_thunder_strike" vào mảng skillIds của tướng hero_kael. 3. Xếp Kael vào đội hình đánh ải 1-2 để thấy Quái bị Choáng mất lượt!',
+          file: 'Data/Scripts/Skills/skill_thunder_strike.lua',
+          lang: 'Lua',
+          code: `-- Tuyệt chiêu của Kael: Đánh 135% ATK + 40% tỉ lệ làm Choáng 1 lượt + Tự tăng 20% Speed
+function on_cast(ctx)
+    local caster = ctx:get_caster()
+    local target = ctx:get_target()
+
+    local raw_power = math.floor(caster.atk * 1.35)
+    ctx:deal_damage(target, raw_power, "Lôi Đình Nhất Kích")
+
+    if target.hp > 0 and ctx:random_int(1, 100) <= 40 then
+        ctx:add_status(target, "stun", 0, 1, "thunder_stun", "Tê Liệt Điện Từ")
+    end
+
+    ctx:add_stat_buff(caster, "speed", 2000, 2, "lightning_haste", "Tốc Độ Tia Chớp (+20% SPD)")
+end`
+        },
+        {
+          title: 'Dự án Mini 3 (15 phút): Tạo Gói Hàng Mở Khóa Động Bằng Biểu Thức Điều Kiện',
+          goal: 'Thấy tận mắt sức mạnh của ConditionEvaluator AST: thêm luật nghiệp vụ phức tạp mà không sửa 1 dòng C#!',
+          steps: 'Thêm đoạn JSON dưới vào mảng trong Data/MasterData/shop_items.json, khởi động lại server -> mở tab Cửa Hàng thấy nút bị khóa kèm hướng dẫn -> nâng 1 tướng lên Lv.3 để mở khóa.',
+          file: 'Data/MasterData/shop_items.json',
+          lang: 'JSON',
+          code: `{
+  "id": "shop_veteran_sword",
+  "name": "Kiếm Thép Tinh Luyện (Thưởng Cao Thủ)",
+  "currencyType": "Gold",
+  "price": 250,
+  "rewardItemId": "sword_iron",
+  "rewardQuantity": 1,
+  "dailyLimit": 1,
+  "unlockCondition": "hero.maxLevel >= 3 || player.arenaRating >= 1020",
+  "unlockHint": "Có ít nhất 1 Tướng đạt Lv.3 hoặc điểm Arena >= 1020"
+}`
+        },
+        {
+          title: 'Dự án Mini 4 (15 phút): Kiểm chứng tận tay Idempotency chống trừ tiền 2 lần',
+          goal: 'Hiểu cách kiểm tra Header HTTP và cơ chế phát lại kết quả cache.',
+          steps: 'Mở file LearnBackend.http, đăng nhập lấy token rồi bấm Send Request 2 lần liên tiếp vào mục số 9. Quan sát ở lần 2 có thêm Header X-Idempotency-Replayed: true và số Gems không bị trừ thêm!',
+          file: 'LearnBackend.http',
+          lang: 'HTTP',
+          code: `POST http://localhost:5098/api/player/stamina/refill
+Authorization: Bearer {{token}}
+X-Idempotency-Key: thu-nghiem-mang-lag-001`
+        },
+        {
+          title: 'Dự án Mini 5 (25 phút): Viết Unit Test theo chuẩn 3A (Arrange - Act - Assert)',
+          goal: 'Biết cách tự viết bài test bảo vệ code của chính mình giống các kỹ sư chuyên nghiệp.',
+          steps: 'Mở LearnBackend.Tests/CombatPipelineAndBuffTests.cs, dán thêm hàm test dưới đây vào trong class rồi gõ lệnh dotnet test trên Terminal (số bài Pass sẽ tăng từ 23 lên 24!).',
+          file: 'LearnBackend.Tests/CombatPipelineAndBuffTests.cs',
+          lang: 'C#',
+          code: `[Fact]
+public void DamagePipeline_InvulnerableBlocksAllDamageAndCancelsPipeline()
+{
+    // 1. ARRANGE (Chuẩn bị bối cảnh: Trùm Rồng ATK 999 đánh Arthur đang có Khiên Bất Tử)
+    var pipelines = CombatPipelines.CreateDefault();
+    var logs = new List<BattleTurnLogDto>();
+    var boss = new CombatUnit { Id = "b1", Name = "Dragon", Side = "Enemy", MaxHp = 2000, Hp = 2000, Atk = 999 };
+    var hero = new CombatUnit { Id = "h1", Name = "Arthur", Side = "Hero", MaxHp = 1000, Hp = 500, Def = 50 };
+
+    hero.ApplyBuff(new CombatBuff {
+        BuffId = "divine_aegis",
+        Label = "Khiên Bất Tử",
+        Kind = CombatBuffKind.Invulnerable,
+        RemainingDuration = 1
+    });
+
+    // 2. ACT (Thực thi hành động: Phun lửa 9999 sát thương)
+    var ctx = pipelines.Damage.Process(
+        new DamageMessage(1, boss, hero, "skill_fireball", "Hủy Diệt", 9999, logs, pipelines.BeforeDeath));
+
+    // 3. ASSERT (Kiểm chứng kết quả: Dây chuyền đã bị chặn dừng và máu giữ nguyên 500!)
+    Assert.True(ctx.IsCancelled);
+    Assert.Equal(500, hero.Hp);
+}`
+        },
+        {
+          title: 'Dự án Mini 6 (35 phút): Cắm thêm mắt xích Hút Máu (LifestealPlug) vào CombatPipelines',
+          goal: 'Áp dụng nguyên lý Open/Closed (Mở để mở rộng, Đóng để khỏi sửa code cũ) với Pipeline.',
+          steps: 'Mở Modules/Battle/Engine/CombatPipelines.cs, thêm class LifestealPlug bên dưới và đăng ký vào hàm CreateDefault() ở mức PipelinePriority.PostProcess.',
+          file: 'Modules/Battle/Engine/CombatPipelines.cs',
+          lang: 'C#',
+          code: `private sealed class LifestealPlug : IPipelinePlug<DamageMessage>
+{
+    public void Handle(IPipelineContext ctx, DamageMessage msg)
+    {
+        if (msg.FinalHpDamage <= 0 || !msg.Attacker.IsAlive) return;
+        if (!msg.Attacker.HasBuff("vampiric_aura")) return;
+
+        var heal = Math.Max(1, msg.FinalHpDamage * 20 / 100); // Hút 20% máu thực gây ra
+        var before = msg.Attacker.Hp;
+        msg.Attacker.Hp = Math.Min(msg.Attacker.MaxHp, msg.Attacker.Hp + heal);
+
+        msg.Logs.Add(new BattleTurnLogDto(
+            msg.Round, msg.Attacker.Name, msg.Attacker.Side,
+            "passive_lifesteal", "Hút Huyết", "Heal",
+            msg.Attacker.Name, msg.Attacker.Hp - before, msg.Attacker.Hp, msg.Attacker.MaxHp, false));
+    }
+}`
+        },
+        {
+          title: 'Dự án Mini 7 (30 phút): Bật cụm Hạ tầng Production (PostgreSQL 16 + Redis 7) với Docker',
+          goal: 'Trải nghiệm chạy hệ thống ở chế độ Scale-Out thực thụ giống môi trường máy chủ đám mây.',
+          steps: 'Chạy lệnh dưới trong thư mục gốc dự án. Quan sát dòng log đầu tiên trên màn hình console in ra: Database=PostgreSQL | ScaleMode=Redis Distributed!',
+          file: 'Terminal',
+          lang: 'Bash',
+          code: `docker compose up -d
+
+Database__Provider=PostgreSQL \\
+ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=rpg_game;Username=rpg_admin;Password=rpg_dev_password" \\
+ConnectionStrings__Redis="localhost:6379" \\
+dotnet run --project LearnBackend.csproj`
+        }
+      ];
+
+      el.innerHTML = `
+        ${card('1. Bốn Lệnh Cần Nhớ Để Chạy, Xem Tài Liệu API Tự Động & Kiểm Thử', '💻', `
+          ${codeBlock('Terminal & Đường dẫn hữu ích khi chạy Server', 'Bash',
+`# 1. Chạy toàn bộ bộ kiểm thử tự động (xUnit):
+dotnet test LearnBackend.sln
+
+# 2. Khởi động Game Server (tự tạo file SQLite game.db và nạp sẵn 2 thư quà tân thủ):
+dotnet run --project LearnBackend.csproj
+
+# 3. Khi Server đang chạy (ví dụ ở cổng 5098):
+#    - Mở http://localhost:5098           -> Giao diện Web chơi game & xem log trực quan
+#    - Mở http://localhost:5098/scalar/v1 -> Tài liệu tra cứu toàn bộ API tự động (Scalar OpenAPI)
+#    - Mở http://localhost:5098/health    -> Kiểm tra tình trạng sống khỏe của Server & Database`)}
+        `)}
+
+        ${card('2. Bảy Dự Án Thực Hành Cầm Tay Chỉ Việc (Bấm vào từng bài để mở Hướng dẫn & Code)', '🛠️', `
+          <div class="space-y-2.5 text-xs">
+            ${exercises.map(ex => `
+              <details class="p-4 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                <summary class="font-bold text-sm cursor-pointer select-none">${escapeHtml(ex.title)}</summary>
+                <div class="mt-3 space-y-2.5">
+                  <div class="p-2.5 rounded tint-primary text-[var(--foreground)]"><strong>🎯 Mục tiêu:</strong> ${escapeHtml(ex.goal)}</div>
+                  <p class="text-[var(--muted-foreground)]"><strong>Các bước làm:</strong> ${escapeHtml(ex.steps)}</p>
+                  ${codeBlock(ex.file, ex.lang, ex.code)}
+                </div>
+              </details>
+            `).join('')}
+          </div>
+        `)}
+
+        ${card('3. Từ Điển 25 Thuật Ngữ Game Backend Toàn Tập (Gõ để tra cứu nhanh)', '📖', `
+          <input id="glossarySearch" type="text" oninput="filterGlossary()" placeholder="🔍 Gõ thuật ngữ cần tra (vd: AsNoTracking, JWT, ZSET, AST, Race Condition, Optimistic...)" class="w-full px-3.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+          <div id="glossaryList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 text-xs"></div>
+        `)}
+      `;
+      filterGlossary();
+    }
+
+    // --- Shared Simulators Used Across Chapters ---
+    function simRace(withLock) {
+      const box = document.getElementById('raceOutput');
+      if (!box) return;
+      if (!withLock) {
+        box.innerHTML = `
+          <div class="font-bold text-[var(--error)]">❌ TIMELINE LỖI NHÂN ĐÔI ĐỒ (Khi thiếu SemaphoreSlim Lock):</div>
+          <div class="font-mono space-y-1 text-[var(--muted-foreground)]">
+            <div>[00.001s] Luồng A đọc DB: Gems = 100 (&gt;= 100 -&gt; Cho phép quay!)</div>
+            <div>[00.001s] Luồng B đọc DB: Gems = 100 (Do Luồng A chưa kịp SaveChanges -&gt; Cho phép quay nốt!)</div>
+            <div>[00.005s] Luồng A lưu DB (Gems = 0) + Tặng Tướng 5★ #1</div>
+            <div>[00.006s] Luồng B lưu DB + Tặng thêm Tướng 5★ #2 miễn phí!</div>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="font-bold text-[var(--success)]">✅ TIMELINE AN TOÀN TUYỆT ĐỐI (Có InMemoryPlayerLockManager):</div>
+          <div class="font-mono space-y-1 text-[var(--muted-foreground)]">
+            <div>[00.001s] Luồng A vào AcquireAsync -&gt; RefCount = 1, chiếm SemaphoreSlim(1,1) -&gt; Trừ Gems còn 0 -&gt; Lưu DB.</div>
+            <div>[00.001s] Luồng B vào AcquireAsync -&gt; RefCount = 2, đứng chờ tại await Semaphore.WaitAsync(...)</div>
+            <div>[00.006s] Luồng A nhả khóa -&gt; Luồng B bước vào đọc DB thấy Gems = 0 -&gt; Bị từ chối INSUFFICIENT_GEMS -&gt; RefCount về 0, tự xóa khóa khỏi RAM!</div>
+          </div>`;
+      }
+    }
+
+    function updateStaminaSim() {
+      const sliderEl = document.getElementById('staminaSlider');
+      const resEl = document.getElementById('staminaResult');
+      if (!sliderEl || !resEl) return;
+      const mins = parseInt(sliderEl.value, 10);
+      const secs = mins * 60;
+      document.getElementById('staminaMinVal').textContent = `${mins} phút (${secs} giây)`;
+      const stored = 50, max = 100, interval = 300;
+      const gained = Math.floor(secs / interval);
+      const current = Math.min(max, stored + gained);
+      const remainder = current >= max ? 0 : (secs % interval);
+      const nextIn = current >= max ? 0 : (interval - remainder);
+
+      resEl.innerHTML = `
+        <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]">
+          <div class="text-[var(--muted-foreground)]">Điểm hồi được</div>
+          <div class="text-lg font-bold font-mono text-[var(--success)]">+${current - stored} ⚡</div>
+          <div class="text-[var(--muted-foreground)]">(${secs}s ÷ 300s = ${gained} điểm)</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]">
+          <div class="text-[var(--muted-foreground)]">Thể lực hiện tại</div>
+          <div class="text-lg font-bold font-mono text-[var(--primary)]">${current} / ${max} ⚡</div>
+          <div class="text-[var(--muted-foreground)]">${current >= max ? 'Đã đầy trần (Cap)!' : 'Chưa đầy trần'}</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--card-border)]">
+          <div class="text-[var(--muted-foreground)]">Giây lẻ được bảo toàn</div>
+          <div class="text-lg font-bold font-mono">${current >= max ? '0s (Đầy)' : `Dư ${remainder}s`}</div>
+          <div class="text-[var(--muted-foreground)]">${current >= max ? 'Dừng đếm' : `Còn ${nextIn}s hồi điểm kế tiếp`}</div>
+        </div>`;
+    }
+
+    let simPity = 0;
+    let simPullLog = [];
+
+    function calcFiveStarRate(nextPullNumber) {
+      if (nextPullNumber >= 10) return 1.0;
+      if (nextPullNumber >= 7) return Math.min(1.0, 0.05 + (nextPullNumber - 6) * 0.15);
+      return 0.05;
+    }
+
+    function doSimPull(count) {
+      simPullLog = [];
+      for (let i = 0; i < count; i++) {
+        const pullNum = simPity + 1;
+        const rate5 = calcFiveStarRate(pullNum);
+        const r = Math.random();
+        if (r < rate5) { simPullLog.push({ rarity: 5, pullNum }); simPity = 0; }
+        else if (r < rate5 + 0.25) { simPullLog.push({ rarity: 4, pullNum }); simPity++; }
+        else { simPullLog.push({ rarity: 3, pullNum }); simPity++; }
+      }
+      refreshGachaSimUI();
+    }
+
+    function resetSimPull() { simPity = 0; simPullLog = []; refreshGachaSimUI(); }
+
+    function refreshGachaSimUI() {
+      const counterEl = document.getElementById('pityCounterText');
+      if (!counterEl) return;
+      counterEl.textContent = `${simPity} / 10`;
+      document.getElementById('nextRateText').textContent = `${Math.round(calcFiveStarRate(simPity + 1) * 100)}%`;
+      const box = document.getElementById('gachaSimResults');
+      if (simPullLog.length === 0) {
+        box.innerHTML = '<span class="text-[var(--muted-foreground)]">Bấm Quay x1 hoặc Quay x10 để quan sát tỉ lệ tăng từ lượt 7 và nổ chắc chắn ở lượt 10!</span>';
+        return;
+      }
+      box.innerHTML = simPullLog.map(item => {
+        if (item.rarity === 5) return `<span class="px-2.5 py-1 rounded-md font-bold tint-warning text-[var(--warning)] border border-warning-soft">🌟 5★ ${item.pullNum === 10 ? '(HARD PITY #10!)' : `(#${item.pullNum})`}</span>`;
+        if (item.rarity === 4) return `<span class="px-2 py-1 rounded-md font-semibold tint-primary text-[var(--primary)] border border-primary-soft">💜 4★ (#${item.pullNum})</span>`;
+        return `<span class="px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">⚪ 3★ (#${item.pullNum})</span>`;
+      }).join('');
+    }
+
+    function runBossConcurrencySim() {
+      const box = document.getElementById('bossSimBox');
+      if (!box) return;
+      box.innerHTML = `
+        <div>1️⃣ <strong>Attempt #1 (Cả A &amp; B):</strong> Đọc <code>Guild</code> thấy <code>BossCurrentHp = 200, BossVersion = 5</code>.</div>
+        <div class="text-[var(--success)]">2️⃣ <strong>A lưu xong trước:</strong> <code>UPDATE "Guilds" SET "BossVersion" = 6 ... WHERE "Id" = ... AND "BossVersion" = 5</code> (Khớp 1 dòng!) → <strong>A ăn giải Last Hit +300 Gems</strong> &amp; tạo Boss Lv.2 (8500 HP)!</div>
+        <div class="text-[var(--warning)]">3️⃣ <strong>B lưu sau 0.001s:</strong> <code>UPDATE ... WHERE "BossVersion" = 5</code> trả về <code>0 dòng</code> (vì trong DB đã là 6!) → Ném <code>DbUpdateConcurrencyException</code> → <code>Rollback</code> + <code>db.ChangeTracker.Clear()</code>!</div>
+        <div class="text-[var(--primary)]">4️⃣ <strong>Attempt #2 của B:</strong> Tải lại Boss Lv.2 mới (<code>8500 HP, BossVersion = 6</code>), trừ sát thương lên <code>BossVersion = 7</code> → Lưu thành công mượt mà!</div>
+      `;
+    }
+
+    function calcNumericSim() {
+      const el = document.getElementById('numericSimOut');
+      if (!el) return;
+      const base = 200;
+      const pctBp = document.getElementById('numLv3').checked ? 2000 : 0;
+      const finalAdd = document.getElementById('numRing').checked ? 60 : 0;
+      let finalPctBp = 0;
+      if (document.getElementById('numRing').checked) finalPctBp += 1000;
+      if (document.getElementById('numBuff').checked) finalPctBp += 2500;
+      if (document.getElementById('numDebuff').checked) finalPctBp -= 2000;
+
+      const afterPct = base + Math.trunc((base * pctBp) / 10000);
+      const beforeFinalPct = afterPct + finalAdd;
+      const finalAtk = beforeFinalPct + Math.trunc((beforeFinalPct * finalPctBp) / 10000);
+
+      el.innerHTML = `
+        <div>• Tầng 1+2: <code>Base (${base}) * (1 + ${pctBp}/10000)</code> = <strong>${afterPct}</strong></div>
+        <div>• Tầng 3: <code>${afterPct} + FinalAdd (${finalAdd})</code> = <strong>${beforeFinalPct}</strong></div>
+        <div class="mt-1 text-sm">👉 Tầng 4: <code>${beforeFinalPct} * (1 + (${finalPctBp})/10000)</code> ⇒ <strong class="text-[var(--primary)]">ATK Cuối Cùng = ${finalAtk}</strong></div>
+      `;
+    }
+
+    function runPipelineSim() {
+      const el = document.getElementById('pipelineSimOut');
+      if (!el) return;
+      const invuln = document.getElementById('plInvuln').checked;
+      const hasShield = document.getElementById('plShield').checked;
+      const hasRevive = document.getElementById('plRevive').checked;
+      const hasThorns = document.getElementById('plThorns').checked;
+      const logs = [];
+      let hp = 200;
+      const maxHp = 1000;
+
+      if (invuln) {
+        logs.push('🛑 [Priority 100 - InvulnerabilityPlug] Đang có Khiên Bất Tử → Sát thương = 0 & gọi ctx.Cancel("Invulnerable") dừng toàn bộ các Plug sau!');
+        logs.push(`✅ Kết thúc: Tướng giữ nguyên ${hp}/${maxHp} HP.`);
+      } else {
+        const mitigated = 250;
+        logs.push(`🛡️ [Priority 300 - ArmorMitigationPlug] Giáp 100 DEF giảm 50% sát thương: 500 → còn ${mitigated} DMG.`);
+        let remaining = mitigated;
+        if (hasShield) {
+          const absorbed = Math.min(remaining, 120);
+          remaining -= absorbed;
+          logs.push(`✨ [Priority 500 - ShieldAbsorptionPlug] Khiên Thánh hấp thụ ${absorbed} DMG → Sát thương lọt qua Khiên còn ${remaining} DMG.`);
+        }
+        hp = Math.max(0, hp - remaining);
+        logs.push(`💥 [Priority 1000 - ApplyHpDamagePlug] Trừ ${remaining} HP vào máu thật: 200 HP → còn ${hp}/${maxHp} HP.`);
+        if (hp === 0) {
+          if (hasRevive) {
+            hp = 350;
+            logs.push(`🐦‍🔥 [BeforeDeath Pipeline - ReviveBuffPlug] Máu vừa chạm 0! Tự tiêu thụ Ấn Bất Tử Điểu → HỒI SINH ngay với ${hp}/${maxHp} HP!`);
+          } else {
+            logs.push('💀 [BeforeDeath Pipeline] Không có Ấn Hồi Sinh → Tướng bị hạ gục!');
+          }
+        }
+        if (hasThorns) {
+          logs.push(`🌵 [Priority 1200 - ThornsReflectPlug] Giáp Gai phản lại 20% (${Math.floor(mitigated * 0.2)} DMG) ngược vào mặt Trùm Rồng!`);
+        }
+      }
+
+      el.innerHTML = logs.map(l =>
+        `<div class="p-2 rounded bg-[var(--card)] border border-[var(--card-border)]">${l}</div>`
+      ).join('');
+    }
+
+    function filterGlossary() {
+      const q = (document.getElementById('glossarySearch')?.value || '').trim().toLowerCase();
+      const filtered = glossary.filter(g => !q || g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q));
+      const listEl = document.getElementById('glossaryList');
+      if (!listEl) return;
+      listEl.innerHTML = filtered.map(g => `
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--primary)]">${escapeHtml(g.term)}</div>
+          <div class="text-[var(--muted-foreground)] leading-relaxed">${escapeHtml(g.def)}</div>
+        </div>
+      `).join('') || '<div class="text-[var(--muted-foreground)]">Không tìm thấy thuật ngữ phù hợp.</div>';
+    }
+
+    // =========================================================================
+    // 12-CHAPTER REGISTRY & NAVIGATION CONTROLLER
+    // =========================================================================
+    const chapters = [
+      {
+        id: 'ch01',
+        badge: 'Chương 01 • Nền Tảng Số 0',
+        readTime: '⏱️ ~20 phút',
+        shortTitle: '01. HTTP, JSON, Status Code & Luật Chống Hack',
+        keywords: 'http json rest status 200 400 401 403 apiresponse gameexception server authoritative',
+        title: 'Nền Tảng Cốt Lõi Cho Người Mới: HTTP, JSON, REST API & Luật "Server-Authoritative"',
+        subtitle: 'Hiểu bản chất giao tiếp Client–Server, 4 mảnh của gói tin HTTP, 7 mã trạng thái và cách khuôn ApiResponse + GameException vận hành.',
+        render: renderCh01
+      },
+      {
+        id: 'ch02',
+        badge: 'Chương 02 • Giải Phẫu .NET 10',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '02. C# Async/Await, DI Singleton/Scoped & Middleware',
+        keywords: 'program.cs async await cancellationtoken di dependency injection singleton scoped middleware',
+        title: 'Giải Phẫu ASP.NET Core .NET 10: Cú Pháp Hiện Đại, Dependency Injection & Middleware 2 Chiều',
+        subtitle: 'Giải mã các từ khóa async/await, CancellationToken, phân biệt Singleton vs Scoped và mô hình búp bê Nga của 6 Trạm Gác.',
+        render: renderCh02
+      },
+      {
+        id: 'ch03',
+        badge: 'Chương 03 • Cơ Sở Dữ Liệu',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '03. EF Core, Index, AsNoTracking & Transaction',
+        keywords: 'sql sqlite postgres ef core index unique asnotracking transaction currencyledger n+1',
+        title: 'Cơ Sở Dữ Liệu & EF Core Thực Chiến: 13 Bảng, Unique Index, Change Tracker & ACID Transaction',
+        subtitle: 'Tại sao thiếu Unique Index sẽ lọt trùng tên, khi nào dùng .AsNoTracking() và cách hộp nguyên tử Transaction bảo vệ ví tiền người chơi.',
+        render: renderCh03
+      },
+      {
+        id: 'ch04',
+        badge: 'Chương 04 • Bảo Mật & Định Danh',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '04. Băm PBKDF2, Giải Phẫu JWT & Refresh Rotation',
+        keywords: 'auth passwordhasher pbkdf2 salt jwt header payload signature refresh token rotation',
+        title: 'Xác Thực & Bảo Mật Tài Khoản: Muối PBKDF2, Thẻ JWT 3 Khúc & Refresh Token Rotation',
+        subtitle: 'Mổ xẻ cấu trúc Header.Payload.Signature của thẻ JWT, chống Timing Attack và cơ chế hủy phiếu đổi vé cũ chống trộm phiên đăng nhập.',
+        render: renderCh04
+      },
+      {
+        id: 'ch05',
+        badge: 'Chương 05 • Dữ Liệu Tĩnh & Tính Lười',
+        readTime: '⏱️ ~20 phút',
+        shortTitle: '05. MasterData FrozenDictionary & Lazy Stamina',
+        keywords: 'masterdata frozendictionary json stamina lazy calculation player data',
+        title: 'Master Data Bất Biến Trên RAM & Kỹ Thuật "Tính Lười" (Lazy Stamina Calculation)',
+        subtitle: 'Tách dữ liệu thiết kế game khỏi bảng người chơi với tốc độ tra cứu 5 nano-giây và hồi thể lực cho triệu người tốn 0% CPU ngầm.',
+        render: renderCh05
+      },
+      {
+        id: 'ch06',
+        badge: 'Chương 06 • Đa Luồng & Chống Gian Lận',
+        readTime: '⏱️ ~30 phút',
+        shortTitle: '06. Túi Đồ, Khóa SemaphoreSlim & Idempotency',
+        keywords: 'inventory equipment race condition semaphoreslim refcount memory leak idempotency stream',
+        title: 'Túi Đồ & Bộ Đôi Chống Gian Lận: Khóa Reference-Counted Không Rò Rỉ RAM & Tráo Luồng Stream',
+        subtitle: 'Thiết kế đồ xếp chồng vs độc bản, kỹ thuật đếm tham chiếu dọn rác SemaphoreSlim và chụp MemoryStream chống trừ tiền 2 lần.',
+        render: renderCh06
+      },
+      {
+        id: 'ch07',
+        badge: 'Chương 07 • Động Cơ Chiến Đấu & Lua',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '07. Combat Tất Định (Seed) & MoonSharp VM Pool',
+        keywords: 'battle deterministic seed lua moonsharp sandbox proxy object pool concurrentbag',
+        title: 'Động Cơ Chiến Đấu Tất Định & Hộp Cát Kịch Bản Lua Với Hồ Tái Sử Dụng Máy Ảo (VM Pool)',
+        subtitle: 'Mô phỏng 30 hiệp trong 1ms, tách luồng RNG rớt đồ, khóa hộp cát Lua bằng Proxy chỉ-đọc và chịu tải cao với ConcurrentBag.',
+        render: renderCh07
+      },
+      {
+        id: 'ch08',
+        badge: 'Chương 08 • Meta Game & Kiến Trúc Sự Kiện',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '08. Gacha Pity, PeriodKey, Event Bus & Fan-out Mail',
+        keywords: 'gacha soft hard pity shop periodkey daily reset event bus quest global mail fan-out',
+        title: 'Vòng Lặp Dài Hạn: Toán Học Gacha Pity, Reset Ngày Không Cần Cronjob, Event Bus & Fan-out Mail',
+        subtitle: 'Xử lý bảo hiểm 5★, quy đổi tướng trùng, ghép Quest chung Transaction qua Event Bus và gửi thư triệu người chỉ tốn 1 dòng DB.',
+        render: renderCh08
+      },
+      {
+        id: 'ch09',
+        badge: 'Chương 09 • Xã Hội & Thời Gian Thực',
+        readTime: '⏱️ ~30 phút',
+        shortTitle: '09. PvP Elo, Khóa Lạc Quan BossVersion & SignalR',
+        keywords: 'arena pvp elo guild boss optimistic concurrency bossversion changetracker signalr websocket',
+        title: 'PvP Bất Đồng Bộ, Khóa Lạc Quan Boss Bang Hội & Chia Kênh Chat WebSocket SignalR',
+        subtitle: 'So sánh Pessimistic vs Optimistic Lock, câu lệnh SQL WHERE BossVersion ngầm bên dưới và chia Group giảm bão mạng O(N²).',
+        render: renderCh09
+      },
+      {
+        id: 'ch10',
+        badge: 'Chương 10 • Scale-Out 10.000+ CCU',
+        readTime: '⏱️ ~25 phút',
+        shortTitle: '10. Đa Máy Chủ Với PostgreSQL, Redis Lua & ZSET',
+        keywords: 'scale out load balancer postgres redis distributed lock lua zset leaderboard docker',
+        title: 'Kiến Trúc Chịu Tải Lớn 10.000+ CCU: PostgreSQL, Khóa Phân Tán Redis Lua, ZSET & Docker',
+        subtitle: 'Giải quyết 4 thảm họa khi chạy nhiều máy chủ song song, khóa SET NX PX + Lua Script, xếp hạng O(log N) và Multi-Stage Dockerfile.',
+        render: renderCh10
+      },
+      {
+        id: 'ch11',
+        badge: 'Chương 11 • Tinh Hoa ET & Edelstein',
+        readTime: '⏱️ ~30 phút',
+        shortTitle: '11. Numeric 5 Tầng, CombatPipelines & Condition AST',
+        keywords: 'stage 5a et edelstein numeric basis points pipeline shield revive stun condition ast parser',
+        title: 'Kiến Trúc Gameplay Chuyên Sâu (Stage 5A): Numeric 5 Tầng, Hookable Pipelines & Trình Biên Dịch AST',
+        subtitle: 'Toán học Basis Points không bao giờ lệch chỉ số, dây chuyền Khiên/Hồi sinh/Phản đòn và trình biên dịch biểu thức mở khóa JSON.',
+        render: renderCh11
+      },
+      {
+        id: 'ch12',
+        badge: 'Chương 12 • Thực Hành & Từ Điển',
+        readTime: '⏱️ Thực hành tự do',
+        shortTitle: '12. 7 Dự Án Thực Hành (Full Code) & 25 Thuật Ngữ',
+        keywords: 'thuc hanh bai tap unit test 3a arrange act assert tu dien glossary docker',
+        title: 'Phòng Thực Hành Cầm Tay Chỉ Việc: 7 Dự Án Mini Có Đủ Code Mẫu & Từ Điển 25 Thuật Ngữ',
+        subtitle: 'Từng bước tự tay nâng cấp hệ thống, viết Unit Test chuẩn 3A và tra cứu nhanh toàn bộ khái niệm chuyên ngành.',
+        render: renderCh12
+      }
+    ];
+
+    let activeIndex = 0;
+
+    function updateProgressUI() {
+      const doneCount = chapters.filter(c => completedSet.has(c.id)).length;
+      document.getElementById('progressLabel').textContent = `${doneCount} / ${chapters.length} chương`;
+      document.getElementById('progressBar').style.width = `${Math.round((doneCount / chapters.length) * 100)}%`;
+      const solvedCount = Object.keys(solvedQuizzes).length;
+      document.getElementById('quizScoreLabel').textContent = `${solvedCount} câu đúng`;
+    }
+
+    function renderSidebarNav() {
+      const q = (document.getElementById('chapterSearch')?.value || '').trim().toLowerCase();
+      const nav = document.getElementById('chapterNav');
+      nav.innerHTML = chapters.map((c, idx) => {
+        if (q && !c.shortTitle.toLowerCase().includes(q) && !c.keywords.includes(q)) {
+          return '';
+        }
+        const isActive = idx === activeIndex;
+        const isDone = completedSet.has(c.id);
+        const cls = isActive
+          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold'
+          : 'text-[var(--foreground)] hover:bg-[var(--secondary)]';
+        return `
+          <button onclick="selectChapter(${idx})" class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition cursor-pointer ${cls}">
+            <span class="truncate">${escapeHtml(c.shortTitle)}</span>
+            <span class="shrink-0">${isDone ? '✅' : ''}</span>
+          </button>
+        `;
+      }).join('') || '<div class="text-xs text-[var(--muted-foreground)] px-2 py-2">Không tìm thấy chương phù hợp.</div>';
+    }
+
+    function refreshHeaderButtons() {
+      const cur = chapters[activeIndex];
+      document.getElementById('chapterBadge').textContent = cur.badge;
+      document.getElementById('chapterTime').textContent = cur.readTime;
+      document.getElementById('chapterTitle').textContent = cur.title;
+      document.getElementById('chapterSubtitle').textContent = cur.subtitle;
+
+      const btn = document.getElementById('toggleDoneBtn');
+      if (completedSet.has(cur.id)) {
+        btn.innerHTML = '✅ Đã hoàn thành chương';
+        btn.className = 'shrink-0 px-4 py-2 rounded-lg text-xs font-semibold border border-success-soft tint-success text-[var(--success)] cursor-pointer';
+      } else {
+        btn.innerHTML = '⬜ Đánh dấu Đã học xong';
+        btn.className = 'shrink-0 px-4 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 transition cursor-pointer';
+      }
+
+      document.getElementById('prevBtn').disabled = activeIndex === 0;
+      document.getElementById('prevBtn').style.opacity = activeIndex === 0 ? '0.4' : '1';
+      document.getElementById('nextBtn').disabled = activeIndex === chapters.length - 1;
+      document.getElementById('nextBtn').style.opacity = activeIndex === chapters.length - 1 ? '0.4' : '1';
+    }
+
+    function selectChapter(idx) {
+      activeIndex = Math.max(0, Math.min(chapters.length - 1, idx));
+      codeStore.length = 0;
+      updateProgressUI();
+      renderSidebarNav();
+      refreshHeaderButtons();
+      const container = document.getElementById('chapterBody');
+      container.innerHTML = '';
+      chapters[activeIndex].render(container);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function stepChapter(delta) {
+      selectChapter(activeIndex + delta);
+    }
+
+    function toggleCurrentDone() {
+      const id = chapters[activeIndex].id;
+      if (completedSet.has(id)) completedSet.delete(id);
+      else completedSet.add(id);
+      try { localStorage.setItem(DONE_KEY, JSON.stringify([...completedSet])); } catch {}
+      updateProgressUI();
+      renderSidebarNav();
+      refreshHeaderButtons();
+    }
+
+    // Start at Chapter 1
+    selectChapter(0);
+  </script>
+</body>
+</html>

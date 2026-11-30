@@ -15,6 +15,17 @@ public sealed class BattleController(
     LuaSkillRunner luaSkillRunner) : ControllerBase
 {
     /// <summary>
+    /// Xem danh sách ải Chiến Dịch kèm trạng thái mở khóa (Data-driven Condition) & đã vượt ải của người chơi.
+    /// </summary>
+    [HttpGet("stages")]
+    public async Task<ActionResult<ApiResponse<List<StageStatusDto>>>> GetStages(CancellationToken ct)
+    {
+        var playerId = User.GetPlayerId();
+        var stages = await battleService.GetStagesStatusAsync(playerId, ct);
+        return Ok(ApiResponse.Ok(stages));
+    }
+
+    /// <summary>
     /// Vào ải đánh theo lượt (Server chạy Lua Skills, trừ Stamina, cộng Gold/EXP/Loot trong 1 Transaction).
     /// </summary>
     [HttpPost("run")]

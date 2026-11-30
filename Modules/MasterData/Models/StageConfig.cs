@@ -16,6 +16,8 @@ public sealed class StageConfig
     public int RecommendedLevel { get; init; }
     public int ExpReward { get; init; }
     public long GoldReward { get; init; }
+    public string? UnlockCondition { get; init; }
+    public string? UnlockHint { get; init; }
     public List<string> EnemyIds { get; init; } = [];
     public List<StageDropEntry> DropTable { get; init; } = [];
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using LearnBackend.Common.Conditions;
 using LearnBackend.Common.Events;
 using LearnBackend.Common.Exceptions;
 using LearnBackend.Infrastructure.Persistence;
@@ -21,6 +22,30 @@ public sealed class BattleService(
     TurnBasedCombatEngine combatEngine,
     IGameEventBus eventBus)
 {
+    public async Task<List<StageStatusDto>> GetStagesStatusAsync(Guid playerId, CancellationToken ct)
+    {
+        var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, ct: ct);
+
+        return masterData.Stages.Values.Select(s =>
+        {
+            var unlocked = ConditionEvaluator.Evaluate(s.UnlockCondition, condCtx);
+            var cleared = condCtx.ClearedStageIds.Contains(s.Id);
+            return new StageStatusDto(
+                Id: s.Id,
+                Name: s.Name,
+                StaminaCost: s.StaminaCost,
+                RecommendedLevel: s.RecommendedLevel,
+                ExpReward: s.ExpReward,
+                GoldReward: s.GoldReward,
+                IsUnlocked: unlocked,
+                IsCleared: cleared,
+                UnlockCondition: s.UnlockCondition,
+                UnlockHint: s.UnlockHint,
+                EnemyIds: s.EnemyIds,
+                DropTable: s.DropTable);
+        }).ToList();
+    }
+
     public async Task<BattleRunResponse> RunStageAsync(Guid playerId, string stageId, CancellationToken ct)
     {
         if (!masterData.Stages.TryGetValue(stageId, out var stage))
@@ -35,6 +60,22 @@ public sealed class BattleService(
 
         var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
             ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
+
+        // 0. Kiểm tra điều kiện mở khóa ải bằng Data-driven ConditionEvaluator (Stage 5A)
+        if (!string.IsNullOrWhiteSpace(stage.UnlockCondition))
+        {
+            var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, loadedPlayer: player, ct: ct);
+            if (!ConditionEvaluator.Evaluate(stage.UnlockCondition, condCtx))
+            {
+                var hint = string.IsNullOrWhiteSpace(stage.UnlockHint)
+                    ? stage.UnlockCondition
+                    : stage.UnlockHint;
+                throw new GameException(
+                    "STAGE_LOCKED",
+                    $"Ải '{stage.Name}' chưa mở khóa! Điều kiện: {hint}.",
+                    HttpStatusCode.Forbidden);
+            }
+        }
 
         // 1. Đồng bộ & trừ Stamina (Server-Authoritative)
         var maxStamina = rules.GetMaxStaminaForLevel(player.Level);
@@ -58,7 +99,7 @@ public sealed class BattleService(
             ? nowUtc
             : staminaCalc.UpdatedTimestampUtc;
 
-        // 2. Lấy đội hình Hero + Trang bị đang mặc của Player
+        // 2. Lấy đội hình Hero + Trang bị đang mặc của Player (khởi tạo trực tiếp NumericStatSheet 5 tầng)
         var teamHeroes = await db.PlayerHeroes
             .AsNoTracking()
             .Where(h => h.PlayerId == playerId && h.TeamSlot != null)
@@ -84,17 +125,18 @@ public sealed class BattleService(
         foreach (var h in teamHeroes)
         {
             if (!masterData.Heroes.TryGetValue(h.HeroTemplateId, out var template)) continue;
-            var stats = HeroStatCalculator.Calculate(template, h, gearByHero.GetValueOrDefault(h.Id) ?? []);
-            heroUnits.Add(new CombatUnit
+            var sheet = HeroStatCalculator.BuildStatSheet(
+                template,
+                h,
+                gearByHero.GetValueOrDefault(h.Id) ?? [],
+                masterData.Items);
+
+            heroUnits.Add(new CombatUnit(sheet)
             {
                 Id = h.Id.ToString(),
                 Name = $"{template.Name.Split(' ')[0]} (Lv.{h.Level})",
                 Side = "Hero",
-                MaxHp = stats.MaxHp,
-                Hp = stats.MaxHp,
-                Atk = stats.Atk,
-                Def = stats.Def,
-                Speed = stats.Speed,
+                Hp = sheet.MaxHp,
                 SkillIds = [.. template.SkillIds]
             });
         }

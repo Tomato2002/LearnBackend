@@ -11,4 +11,9 @@ public sealed class ItemConfig
     public int BaseAtkBonus { get; init; }
     public int BaseHpBonus { get; init; }
     public int BaseDefBonus { get; init; }
+
+    // Stage 5A Numeric: Chỉ số cộng theo % của trang bị hiếm (đơn vị Basis Points: 1000 = +10%)
+    public int AtkPctBp { get; init; }
+    public int HpPctBp { get; init; }
+    public int DefPctBp { get; init; }
 }

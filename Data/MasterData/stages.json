@@ -6,6 +6,8 @@
     "recommendedLevel": 1,
     "expReward": 50,
     "goldReward": 120,
+    "unlockCondition": null,
+    "unlockHint": null,
     "enemyIds": ["goblin_scout", "goblin_scout"],
     "dropTable": [
       { "itemId": "potion_exp_small", "chance": 1.0, "minQty": 1, "maxQty": 2 },
@@ -20,6 +22,8 @@
     "recommendedLevel": 2,
     "expReward": 95,
     "goldReward": 220,
+    "unlockCondition": "stage.cleared('stage_1_1')",
+    "unlockHint": "Vượt qua ải 1-1: Rừng Goblin",
     "enemyIds": ["forest_wolf", "forest_wolf", "alpha_wolf"],
     "dropTable": [
       { "itemId": "potion_exp_small", "chance": 1.0, "minQty": 2, "maxQty": 3 },
@@ -34,6 +38,8 @@
     "recommendedLevel": 5,
     "expReward": 320,
     "goldReward": 800,
+    "unlockCondition": "player.level >= 2 && stage.cleared('stage_1_2')",
+    "unlockHint": "Đạt Cấp 2 và vượt qua ải 1-2: Hang Sói Hoang",
     "enemyIds": ["fire_dragon_boss"],
     "dropTable": [
       { "itemId": "potion_exp_small", "chance": 1.0, "minQty": 3, "maxQty": 5 },

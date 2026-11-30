@@ -295,17 +295,18 @@ public sealed class ArenaService(
         foreach (var h in teamHeroes)
         {
             if (!masterData.Heroes.TryGetValue(h.HeroTemplateId, out var template)) continue;
-            var stats = HeroStatCalculator.Calculate(template, h, gearByHero.GetValueOrDefault(h.Id) ?? []);
-            units.Add(new CombatUnit
+            var sheet = HeroStatCalculator.BuildStatSheet(
+                template,
+                h,
+                gearByHero.GetValueOrDefault(h.Id) ?? [],
+                masterData.Items);
+
+            units.Add(new CombatUnit(sheet)
             {
                 Id = h.Id.ToString(),
                 Name = $"{template.Name.Split(' ')[0]} (Lv.{h.Level})",
                 Side = side,
-                MaxHp = stats.MaxHp,
-                Hp = stats.MaxHp,
-                Atk = stats.Atk,
-                Def = stats.Def,
-                Speed = stats.Speed,
+                Hp = sheet.MaxHp,
                 SkillIds = [.. template.SkillIds]
             });
         }

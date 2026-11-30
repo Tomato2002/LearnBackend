@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using LearnBackend.Common.Conditions;
 using LearnBackend.Common.Events;
 using LearnBackend.Common.Exceptions;
 using LearnBackend.Infrastructure.Persistence;
 using LearnBackend.Modules.Inventory.Entities;
 using LearnBackend.Modules.MasterData;
+using LearnBackend.Modules.Player;
 using LearnBackend.Modules.Player.Entities;
 using LearnBackend.Modules.Shop.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +32,10 @@ public sealed record ShopItemStatusDto(
     int DailyLimit,
     int PurchasedToday,
     int RemainingToday,
-    string PeriodKeyUtc);
+    string PeriodKeyUtc,
+    bool IsUnlocked,
+    string? UnlockCondition,
+    string? UnlockHint);
 
 public sealed record BuyShopItemResponse(
     string ShopItemId,
@@ -53,9 +58,12 @@ public sealed class ShopService(
             .Where(p => p.PlayerId == playerId && p.PeriodKey == periodKey)
             .ToDictionaryAsync(p => p.ShopItemId, p => p.PurchasedCount, ct);
 
+        var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, ct: ct);
+
         return masterData.ShopItems.Values.Select(s =>
         {
             var bought = purchases.GetValueOrDefault(s.Id, 0);
+            var isUnlocked = ConditionEvaluator.Evaluate(s.UnlockCondition, condCtx);
             return new ShopItemStatusDto(
                 s.Id,
                 s.Name,
@@ -66,7 +74,10 @@ public sealed class ShopService(
                 s.DailyLimit,
                 bought,
                 Math.Max(0, s.DailyLimit - bought),
-                periodKey);
+                periodKey,
+                isUnlocked,
+                s.UnlockCondition,
+                s.UnlockHint);
         }).ToList();
     }
 
@@ -88,6 +99,25 @@ public sealed class ShopService(
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
+        var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
+            ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
+
+        // Kiểm tra điều kiện mở khóa gói hàng (Stage 5A ConditionEvaluator)
+        if (!string.IsNullOrWhiteSpace(shopItem.UnlockCondition))
+        {
+            var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, loadedPlayer: player, ct: ct);
+            if (!ConditionEvaluator.Evaluate(shopItem.UnlockCondition, condCtx))
+            {
+                var hint = string.IsNullOrWhiteSpace(shopItem.UnlockHint)
+                    ? shopItem.UnlockCondition
+                    : shopItem.UnlockHint;
+                throw new GameException(
+                    "SHOP_ITEM_LOCKED",
+                    $"Món hàng '{shopItem.Name}' chưa mở khóa! Điều kiện: {hint}.",
+                    HttpStatusCode.Forbidden);
+            }
+        }
+
         var purchase = await db.PlayerShopPurchases
             .FirstOrDefaultAsync(p => p.PlayerId == playerId && p.ShopItemId == shopItem.Id && p.PeriodKey == periodKey, ct);
 
@@ -98,9 +128,6 @@ public sealed class ShopService(
                 "DAILY_LIMIT_EXCEEDED",
                 $"Vượt quá giới hạn mua hôm nay! Còn lại {Math.Max(0, shopItem.DailyLimit - alreadyBought)} lượt.");
         }
-
-        var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
-            ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
 
         long balanceAfter;
         if (string.Equals(shopItem.CurrencyType, "Gems", StringComparison.OrdinalIgnoreCase))

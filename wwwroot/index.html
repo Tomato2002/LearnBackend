@@ -615,8 +615,9 @@
 
     async function refreshAll() {
       try {
-        const [md, profile, heroes, inv, banners, shop, quests, mails] = await Promise.all([
+        const [md, stageStatuses, profile, heroes, inv, banners, shop, quests, mails] = await Promise.all([
           apiFetch('GET', '/api/master-data', null, false),
+          apiFetch('GET', '/api/battle/stages'),
           apiFetch('GET', '/api/player/me'),
           apiFetch('GET', '/api/heroes'),
           apiFetch('GET', '/api/inventory'),
@@ -630,7 +631,7 @@
         myInventory = inv;
 
         renderProfile(profile);
-        renderStages();
+        renderStages(stageStatuses);
         renderHeroes();
         renderInventory();
         renderGacha(banners);
@@ -689,18 +690,27 @@
     }
 
     // --- Tab 1: Stages & Battle ---
-    function renderStages() {
+    function renderStages(stageStatuses) {
       const grid = document.getElementById('stagesGrid');
-      if (!masterData?.stages) return;
+      const list = stageStatuses || masterData?.stages;
+      if (!list) return;
 
-      grid.innerHTML = masterData.stages.map(s => {
+      grid.innerHTML = list.map(s => {
+        const unlocked = s.isUnlocked !== false;
+        const cleared = !!s.isCleared;
         const dropsText = (s.dropTable || []).map(d => `${d.itemId} (${Math.round(d.chance * 100)}%)`).join(', ');
+        const lockHtml = !unlocked
+          ? `<p style="font-size:12px; color:var(--danger); margin-top:6px;">🔒 Điều kiện: ${escapeHtml(s.unlockHint || s.unlockCondition || 'Chưa mở khóa')}</p>`
+          : '';
         return `
-          <div class="game-card">
+          <div class="game-card" style="${!unlocked ? 'opacity:0.75;' : ''}">
             <div>
               <div class="row" style="justify-content:space-between; margin-bottom:8px;">
                 <strong>${escapeHtml(s.name)}</strong>
-                <span class="badge badge-info">Khuyên dùng Lv.${s.recommendedLevel}+</span>
+                <div class="row" style="gap:4px;">
+                  ${cleared ? '<span class="badge badge-ok">✅ Đã qua</span>' : ''}
+                  <span class="badge badge-info">Lv.${s.recommendedLevel}+</span>
+                </div>
               </div>
               <p class="muted" style="margin-bottom:8px;">Quái: ${s.enemyIds.map(escapeHtml).join(', ')}</p>
               <div class="row" style="margin-bottom:8px;">
@@ -708,9 +718,10 @@
                 <span class="badge badge-info">+${s.expReward} EXP</span>
               </div>
               <p class="muted" style="font-size:12px;">Rớt đồ: ${escapeHtml(dropsText)}</p>
+              ${lockHtml}
             </div>
-            <button class="btn-primary" onclick="runStage('${escapeHtml(s.id)}')">
-              ⚔️ Đánh Ải (-${s.staminaCost} ⚡)
+            <button class="btn-primary" ${!unlocked ? 'disabled' : ''} onclick="runStage('${escapeHtml(s.id)}')">
+              ${unlocked ? `⚔️ Đánh Ải (-${s.staminaCost} ⚡)` : '🔒 Chưa Mở Khóa'}
             </button>
           </div>
         `;
@@ -726,14 +737,52 @@
         if (res.isVictory) {
           const lvlMsg = res.rewards?.leveledUp ? ` 🎉 THĂNG CẤP Lv.${res.rewards.newPlayerLevel}!` : '';
           showToast(`CHIẾN THẮNG! +${res.rewards.goldEarned} Gold, +${res.rewards.expEarned} EXP.${lvlMsg}`, 'ok');
-          // Đồng bộ lại túi đồ & sổ cái
-          myInventory = await apiFetch('GET', '/api/inventory');
-          renderInventory();
-          await loadLedger();
+          // Đồng bộ lại ải đã mở khóa, túi đồ, nhiệm vụ & sổ cái
+          await refreshAll();
         } else {
           showToast(`THẤT BẠI sau ${res.totalRounds} lượt! Hãy nâng cấp Hero hoặc cường hóa trang bị.`, 'err');
         }
       } catch { /* handled */ }
+    }
+
+    function formatCombatLogRow(l) {
+      const cls = (l.actionType === 'Heal' || l.actionType === 'Buff' || l.actionType === 'Revive' || l.actionType === 'Shield')
+        ? 'heal'
+        : (l.actorSide === 'Hero' ? 'hero' : 'enemy');
+
+      let detail = '';
+      switch (l.actionType) {
+        case 'Heal':
+          detail = `hồi <strong style="color:var(--stamina)">+${l.amount} HP</strong> cho <strong>${escapeHtml(l.targetName)}</strong> (HP ${l.targetHpAfter}/${l.targetMaxHp})`;
+          break;
+        case 'Shield':
+          detail = `🛡️ <strong>${escapeHtml(l.targetName)}</strong> chặn <strong style="color:var(--gold)">${l.amount} DMG</strong> bằng Khiên (HP ${l.targetHpAfter}/${l.targetMaxHp})`;
+          break;
+        case 'Buff':
+          detail = `✨ gắn Buff cho <strong>${escapeHtml(l.targetName)}</strong>`;
+          break;
+        case 'Debuff':
+          detail = `🔥 gắn Hiệu ứng xấu lên <strong>${escapeHtml(l.targetName)}</strong>`;
+          break;
+        case 'Control':
+          detail = `❄️ bị khống chế và <strong>mất lượt hành động!</strong>`;
+          break;
+        case 'Revive':
+          detail = `🐦‍🔥 <strong>HỒI SINH BẤT TỬ!</strong> Phục hồi <strong style="color:var(--stamina)">+${l.amount} HP</strong> (${l.targetHpAfter}/${l.targetMaxHp})`;
+          break;
+        default: {
+          const ko = l.targetDefeated ? ' 💀 <strong>HẠ GỤC!</strong>' : ` (HP còn ${l.targetHpAfter}/${l.targetMaxHp})`;
+          detail = `gây <strong style="color:var(--danger)">-${l.amount} DMG</strong> lên <strong>${escapeHtml(l.targetName)}</strong>${ko}`;
+          break;
+        }
+      }
+
+      return `
+        <div class="turn-row ${cls}">
+          <span class="muted">[Lượt ${l.round}]</span>
+          <strong>${escapeHtml(l.actorName)}</strong> • <code>${escapeHtml(l.skillId)}</code>
+          (<em>${escapeHtml(l.skillLabel)}</em>) → ${detail}
+        </div>`;
     }
 
     function renderBattleResult(res) {
@@ -750,17 +799,7 @@
           </div>`
         : `<span class="badge badge-danger">Không nhận được phần thưởng</span>`;
 
-      const logsHtml = res.combatLogs.map(l => {
-        const cls = l.actionType === 'Heal' ? 'heal' : (l.actorSide === 'Hero' ? 'hero' : 'enemy');
-        const verb = l.actionType === 'Heal' ? `hồi <strong style="color:var(--stamina)">+${l.amount} HP</strong> cho` : `gây <strong style="color:var(--danger)">-${l.amount} DMG</strong> lên`;
-        const ko = l.targetDefeated ? ' 💀 <strong>HẠ GỤC!</strong>' : ` (HP còn ${l.targetHpAfter}/${l.targetMaxHp})`;
-        return `
-          <div class="turn-row ${cls}">
-            <span class="muted">[Lượt ${l.round}]</span>
-            <strong>${escapeHtml(l.actorName)}</strong> dùng <code>${escapeHtml(l.skillId)}.lua</code>
-            (<em>${escapeHtml(l.skillLabel)}</em>) → ${verb} <strong>${escapeHtml(l.targetName)}</strong>${ko}
-          </div>`;
-      }).join('');
+      const logsHtml = res.combatLogs.map(formatCombatLogRow).join('');
 
       panel.innerHTML = `
         <div class="battle-banner ${res.isVictory ? 'win' : 'lose'}">
@@ -772,7 +811,7 @@
           </div>
           ${rewardsHtml}
         </div>
-        <div class="section-title">📜 Nhật ký chiến đấu (Thực thi bằng Lua MoonSharp Sandbox)</div>
+        <div class="section-title">📜 Nhật ký chiến đấu (Numeric + CombatPipelines + Lua Sandbox)</div>
         <div class="combat-log-list">${logsHtml}</div>
       `;
 
@@ -1005,20 +1044,28 @@
     function renderShop(items) {
       const grid = document.getElementById('shopGrid');
       if (!items?.length) return;
-      grid.innerHTML = items.map(s => `
-        <div class="game-card">
+      grid.innerHTML = items.map(s => {
+        const unlocked = s.isUnlocked !== false;
+        const canBuy = unlocked && s.remainingToday > 0;
+        const lockHtml = !unlocked
+          ? `<p style="font-size:12px; color:var(--danger); margin-bottom:8px;">🔒 Điều kiện: ${escapeHtml(s.unlockHint || s.unlockCondition || 'Chưa mở khóa')}</p>`
+          : '';
+        return `
+        <div class="game-card" style="${!unlocked ? 'opacity:0.78;' : ''}">
           <div>
             <div class="row" style="justify-content:space-between; margin-bottom:8px;">
               <strong>${escapeHtml(s.name)}</strong>
               <span class="badge ${s.remainingToday > 0 ? 'badge-ok' : 'badge-danger'}">Còn ${s.remainingToday}/${s.dailyLimit} hôm nay</span>
             </div>
-            <p class="muted" style="font-size:12px; margin-bottom:10px;">Nhận: <code>${escapeHtml(s.rewardItemId)}</code> x${s.rewardQuantity}</p>
+            <p class="muted" style="font-size:12px; margin-bottom:8px;">Nhận: <code>${escapeHtml(s.rewardItemId)}</code> x${s.rewardQuantity}</p>
+            ${lockHtml}
           </div>
-          <button class="${s.currencyType === 'Gems' ? 'btn-primary' : 'btn-gold'}" ${s.remainingToday <= 0 ? 'disabled' : ''}
+          <button class="${s.currencyType === 'Gems' ? 'btn-primary' : 'btn-gold'}" ${!canBuy ? 'disabled' : ''}
             onclick="buyShopItem('${escapeHtml(s.id)}')">
-            🛒 Mua (${s.price} ${s.currencyType === 'Gems' ? '💎' : '🪙'})
+            ${unlocked ? `🛒 Mua (${s.price} ${s.currencyType === 'Gems' ? '💎' : '🪙'})` : '🔒 Chưa Mở Khóa'}
           </button>
-        </div>`).join('');
+        </div>`;
+      }).join('');
     }
 
     async function buyShopItem(shopItemId) {

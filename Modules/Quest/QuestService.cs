@@ -1,9 +1,11 @@
 using System.Net;
+using LearnBackend.Common.Conditions;
 using LearnBackend.Common.Events;
 using LearnBackend.Common.Exceptions;
 using LearnBackend.Infrastructure.Persistence;
 using LearnBackend.Modules.Inventory.Entities;
 using LearnBackend.Modules.MasterData;
+using LearnBackend.Modules.Player;
 using LearnBackend.Modules.Player.Entities;
 using LearnBackend.Modules.Quest.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +23,10 @@ public sealed record QuestStatusDto(
     long RewardGold,
     long RewardGems,
     string? RewardItemId,
-    int RewardItemQty);
+    int RewardItemQty,
+    bool IsUnlocked,
+    string? UnlockCondition,
+    string? UnlockHint);
 
 public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
 {
@@ -33,22 +38,28 @@ public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
             .Where(q => q.PlayerId == playerId && q.PeriodKey == periodKey)
             .ToDictionaryAsync(q => q.QuestId, ct);
 
+        var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, ct: ct);
+
         return masterData.Quests.Values.Select(cfg =>
         {
             var p = progressMap.GetValueOrDefault(cfg.Id);
             var current = Math.Min(cfg.TargetCount, p?.CurrentProgress ?? 0);
+            var isUnlocked = ConditionEvaluator.Evaluate(cfg.UnlockCondition, condCtx);
             return new QuestStatusDto(
                 cfg.Id,
                 cfg.Title,
                 cfg.Description,
                 current,
                 cfg.TargetCount,
-                IsCompleted: current >= cfg.TargetCount,
+                IsCompleted: isUnlocked && current >= cfg.TargetCount,
                 IsClaimed: p?.IsClaimed ?? false,
                 cfg.RewardGold,
                 cfg.RewardGems,
                 cfg.RewardItemId,
-                cfg.RewardItemQty);
+                cfg.RewardItemQty,
+                isUnlocked,
+                cfg.UnlockCondition,
+                cfg.UnlockHint);
         }).ToList();
     }
 
@@ -61,8 +72,21 @@ public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
 
         if (matchingQuests.Count == 0) return;
 
+        PlayerConditionContext? condCtx = null;
+        if (matchingQuests.Any(q => !string.IsNullOrWhiteSpace(q.UnlockCondition)))
+        {
+            condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, ct: ct);
+        }
+
         foreach (var quest in matchingQuests)
         {
+            if (!string.IsNullOrWhiteSpace(quest.UnlockCondition) &&
+                condCtx is not null &&
+                !ConditionEvaluator.Evaluate(quest.UnlockCondition, condCtx))
+            {
+                continue;
+            }
+
             var entry = await db.PlayerQuestProgresses
                 .FirstOrDefaultAsync(x => x.PlayerId == playerId && x.QuestId == quest.Id && x.PeriodKey == periodKey, ct);
 
@@ -96,6 +120,19 @@ public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
+        var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
+            ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
+
+        if (!string.IsNullOrWhiteSpace(questCfg.UnlockCondition))
+        {
+            var condCtx = await PlayerConditionContextFactory.BuildAsync(db, playerId, loadedPlayer: player, ct: ct);
+            if (!ConditionEvaluator.Evaluate(questCfg.UnlockCondition, condCtx))
+            {
+                var hint = string.IsNullOrWhiteSpace(questCfg.UnlockHint) ? questCfg.UnlockCondition : questCfg.UnlockHint;
+                throw new GameException("QUEST_LOCKED", $"Nhiệm vụ '{questCfg.Title}' chưa mở khóa! Điều kiện: {hint}.", HttpStatusCode.Forbidden);
+            }
+        }
+
         var entry = await db.PlayerQuestProgresses
             .FirstOrDefaultAsync(x => x.PlayerId == playerId && x.QuestId == questCfg.Id && x.PeriodKey == periodKey, ct);
 
@@ -108,9 +145,6 @@ public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
         {
             throw new GameException("QUEST_ALREADY_CLAIMED", "Bạn đã nhận thưởng nhiệm vụ này rồi.");
         }
-
-        var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
-            ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
 
         entry.IsClaimed = true;
 
@@ -168,7 +202,10 @@ public sealed class QuestService(GameDbContext db, MasterDataStore masterData)
             questCfg.RewardGold,
             questCfg.RewardGems,
             questCfg.RewardItemId,
-            questCfg.RewardItemQty);
+            questCfg.RewardItemQty,
+            true,
+            questCfg.UnlockCondition,
+            questCfg.UnlockHint);
     }
 }
 

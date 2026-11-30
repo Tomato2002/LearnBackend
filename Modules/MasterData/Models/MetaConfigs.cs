@@ -25,6 +25,8 @@ public sealed class ShopItemConfig
     public string RewardItemId { get; init; } = string.Empty;
     public int RewardQuantity { get; init; } = 1;
     public int DailyLimit { get; init; } = 1;
+    public string? UnlockCondition { get; init; }
+    public string? UnlockHint { get; init; }
 }
 
 public sealed class QuestConfig
@@ -38,4 +40,6 @@ public sealed class QuestConfig
     public long RewardGems { get; init; }
     public string? RewardItemId { get; init; }
     public int RewardItemQty { get; init; }
+    public string? UnlockCondition { get; init; }
+    public string? UnlockHint { get; init; }
 }

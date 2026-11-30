@@ -35,7 +35,7 @@ public sealed class HeroService(GameDbContext db, MasterDataStore masterData)
                 continue;
 
             var gearList = equipByHero.GetValueOrDefault(hero.Id) ?? [];
-            var stats = HeroStatCalculator.Calculate(template, hero, gearList);
+            var stats = HeroStatCalculator.Calculate(template, hero, gearList, masterData.Items);
             var (potionCost, goldCost) = HeroStatCalculator.GetLevelUpCost(hero.Level);
 
             var gearDtos = gearList.Select(g =>

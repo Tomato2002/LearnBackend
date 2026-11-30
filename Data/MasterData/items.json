@@ -38,10 +38,12 @@
     "category": "Equipment",
     "slot": "Armor",
     "rarity": 4,
-    "description": "Tăng HP và DEF cho tướng tuyến trước.",
+    "description": "Tăng HP, DEF phẳng và +8% DEF, +5% MaxHP (Numeric FinalPct).",
     "baseAtkBonus": 5,
     "baseHpBonus": 240,
-    "baseDefBonus": 30
+    "baseDefBonus": 30,
+    "hpPctBp": 500,
+    "defPctBp": 800
   },
   {
     "id": "ring_flame",
@@ -49,9 +51,11 @@
     "category": "Equipment",
     "slot": "Accessory",
     "rarity": 5,
-    "description": "Trang sức hiếm tăng toàn diện ATK và HP.",
+    "description": "Trang sức 5★ cộng chỉ số phẳng và +10% ATK, +6% MaxHP (Numeric FinalPct).",
     "baseAtkBonus": 55,
     "baseHpBonus": 180,
-    "baseDefBonus": 15
+    "baseDefBonus": 15,
+    "atkPctBp": 1000,
+    "hpPctBp": 600
   }
 ]

@@ -1,17 +1,157 @@
+using LearnBackend.Common.Numeric;
+
 namespace LearnBackend.Modules.Battle.Engine;
 
+/// <summary>
+/// Thực thể chiến đấu trong trận (Stage 5A):
+/// - Mọi chỉ số (MaxHp, Atk, Def, Speed) được tính động qua NumericStatSheet 5 tầng.
+/// - Quản lý danh sách Buff/Debuff/Shield/CC/Revive đang kích hoạt và tự gỡ modifier khi hết hạn.
+/// </summary>
 public sealed class CombatUnit
 {
+    private readonly NumericStatSheet _stats;
+    private readonly List<CombatBuff> _buffs = [];
+
+    public CombatUnit() : this(new NumericStatSheet(1, 1, 0, 1))
+    {
+    }
+
+    public CombatUnit(NumericStatSheet stats)
+    {
+        _stats = stats;
+        _stats.StatChanged += OnStatChanged;
+    }
+
     public string Id { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Side { get; init; } = string.Empty; // "Hero" | "Enemy"
-    public int MaxHp { get; init; }
+
+    public NumericStatSheet Stats => _stats;
+
+    public int MaxHp
+    {
+        get => _stats.MaxHp;
+        init => _stats.SetBase(StatType.MaxHp, value);
+    }
+
     public int Hp { get; set; }
-    public int Atk { get; init; }
-    public int Def { get; init; }
-    public int Speed { get; init; }
+
+    public int Atk
+    {
+        get => _stats.Atk;
+        init => _stats.SetBase(StatType.Atk, value);
+    }
+
+    public int Def
+    {
+        get => _stats.Def;
+        init => _stats.SetBase(StatType.Def, value);
+    }
+
+    public int Speed
+    {
+        get => _stats.Speed;
+        init => _stats.SetBase(StatType.Speed, value);
+    }
+
     public List<string> SkillIds { get; init; } = [];
     public int TurnCounter { get; set; }
 
+    public IReadOnlyList<CombatBuff> Buffs => _buffs;
+
     public bool IsAlive => Hp > 0;
+
+    public int TotalShield => _buffs
+        .Where(b => b.Kind == CombatBuffKind.Shield && b.RemainingDuration > 0 && b.ShieldAmount > 0)
+        .Sum(b => b.ShieldAmount);
+
+    public bool IsSilenced => _buffs.Any(b =>
+        b.Kind == CombatBuffKind.CrowdControl &&
+        b.RemainingDuration > 0 &&
+        string.Equals(b.ControlSubType, "silence", StringComparison.OrdinalIgnoreCase));
+
+    public bool HasBuff(string buffId) => _buffs.Any(b =>
+        b.RemainingDuration > 0 &&
+        string.Equals(b.BuffId, buffId, StringComparison.OrdinalIgnoreCase));
+
+    public void ApplyBuff(CombatBuff incoming)
+    {
+        ArgumentNullException.ThrowIfNull(incoming);
+        if (incoming.RemainingDuration <= 0) return;
+
+        var existing = _buffs.FirstOrDefault(b =>
+            string.Equals(b.BuffId, incoming.BuffId, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            existing.RemainingDuration = Math.Max(existing.RemainingDuration, incoming.RemainingDuration);
+            existing.ShieldAmount = incoming.Kind == CombatBuffKind.Shield
+                ? Math.Max(existing.ShieldAmount, incoming.ShieldAmount)
+                : incoming.ShieldAmount;
+            existing.StatPctBp = incoming.StatPctBp;
+            existing.EffectValue = incoming.EffectValue;
+
+            if (existing.Kind == CombatBuffKind.StatModifier && existing.TargetStat.HasValue)
+            {
+                _stats.SetModifier(GetBuffModifierKey(existing.BuffId), existing.TargetStat.Value, StatLayer.FinalPct, existing.StatPctBp);
+            }
+            return;
+        }
+
+        _buffs.Add(incoming);
+
+        if (incoming.Kind == CombatBuffKind.StatModifier && incoming.TargetStat.HasValue)
+        {
+            _stats.SetModifier(GetBuffModifierKey(incoming.BuffId), incoming.TargetStat.Value, StatLayer.FinalPct, incoming.StatPctBp);
+        }
+    }
+
+    public void RemoveBuff(CombatBuff buff)
+    {
+        if (_buffs.Remove(buff) && buff.Kind == CombatBuffKind.StatModifier)
+        {
+            _stats.RemoveModifiersBySource(GetBuffModifierKey(buff.BuffId));
+        }
+    }
+
+    /// <summary>
+    /// Giảm thời lượng các Buff theo vòng đấu (StatModifier, Shield, Revive, Thorns, Invulnerable, Silence)
+    /// khi kết thúc mỗi Round. Riêng Stun/DoT/HoT đã tự giảm ngay đầu lượt của mục tiêu khi phát tác.
+    /// </summary>
+    public void TickRoundEndBuffs()
+    {
+        for (var i = _buffs.Count - 1; i >= 0; i--)
+        {
+            var b = _buffs[i];
+
+            if (b.Kind == CombatBuffKind.Shield && b.ShieldAmount <= 0)
+            {
+                RemoveBuff(b);
+                continue;
+            }
+
+            var ticksAtTurnStart =
+                b.Kind is CombatBuffKind.DamageOverTime or CombatBuffKind.HealOverTime ||
+                (b.Kind == CombatBuffKind.CrowdControl && string.Equals(b.ControlSubType, "stun", StringComparison.OrdinalIgnoreCase));
+
+            if (ticksAtTurnStart)
+                continue;
+
+            b.RemainingDuration--;
+            if (b.RemainingDuration <= 0)
+            {
+                RemoveBuff(b);
+            }
+        }
+    }
+
+    private void OnStatChanged(StatType stat, int oldValue, int newValue)
+    {
+        if (stat == StatType.MaxHp && Hp > newValue)
+        {
+            Hp = newValue;
+        }
+    }
+
+    private static string GetBuffModifierKey(string buffId) => $"buff:{buffId.ToLowerInvariant()}";
 }

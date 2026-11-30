@@ -41,7 +41,11 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/inventory
 Authorization: Bearer {{token}}
 
-### 8. Đánh Ải 1-1 (Server chạy Turn-Based Combat + Lua Skills, trừ Stamina, cộng Gold/EXP/Loot!)
+### 8a. Xem danh sách Ải & trạng thái Mở Khóa Data-driven (Stage 5A ConditionEvaluator)
+GET {{baseUrl}}/api/battle/stages
+Authorization: Bearer {{token}}
+
+### 8b. Đánh Ải 1-1 (Server chạy Turn-Based Combat v2 + Numeric + CombatPipelines + Lua Skills!)
 POST {{baseUrl}}/api/battle/run
 Authorization: Bearer {{token}}
 Content-Type: application/json
