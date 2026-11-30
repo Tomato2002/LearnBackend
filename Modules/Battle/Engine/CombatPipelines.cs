@@ -101,12 +101,11 @@ public sealed class CombatPipelines
             msg.Unit.RemoveBuff(reviveBuff);
 
             var pctBp = reviveBuff.EffectValue > 0 ? reviveBuff.EffectValue : 3_500; // Mặc định hồi 35% MaxHP
-            var revivedHp = (int)Math.Clamp(
+            var revivedHp = msg.Unit.ReviveToHp((int)Math.Clamp(
                 (long)msg.Unit.MaxHp * pctBp / NumericStatSheet.BasisPoints,
                 1L,
-                msg.Unit.MaxHp);
+                msg.Unit.MaxHp));
 
-            msg.Unit.Hp = revivedHp;
             msg.WasRevived = true;
 
             msg.Logs.Add(new BattleTurnLogDto(
@@ -145,10 +144,7 @@ public sealed class CombatPipelines
 
                 if (buff.Kind == CombatBuffKind.HealOverTime)
                 {
-                    var amount = Math.Max(1, buff.EffectValue);
-                    var before = actor.Hp;
-                    actor.Hp = Math.Min(actor.MaxHp, actor.Hp + amount);
-                    var actual = actor.Hp - before;
+                    var actual = actor.Heal(buff.EffectValue);
 
                     msg.Logs.Add(new BattleTurnLogDto(
                         Round: msg.Round,
@@ -165,8 +161,7 @@ public sealed class CombatPipelines
                 }
                 else if (buff.Kind == CombatBuffKind.DamageOverTime)
                 {
-                    var dmg = Math.Max(1, buff.EffectValue);
-                    actor.Hp = Math.Max(0, actor.Hp - dmg);
+                    var dmg = actor.ApplyDirectDamage(Math.Max(1, buff.EffectValue));
 
                     msg.Logs.Add(new BattleTurnLogDto(
                         Round: msg.Round,
@@ -341,7 +336,7 @@ public sealed class CombatPipelines
         {
             if (msg.FinalHpDamage <= 0) return;
 
-            msg.Target.Hp = Math.Max(0, msg.Target.Hp - msg.FinalHpDamage);
+            msg.Target.ApplyDirectDamage(msg.FinalHpDamage);
 
             msg.Logs.Add(new BattleTurnLogDto(
                 Round: msg.Round,
@@ -378,7 +373,7 @@ public sealed class CombatPipelines
 
             var reflected = Math.Max(1, (int)((long)msg.MitigatedDamage * thornsBp / NumericStatSheet.BasisPoints));
             msg.ReflectedDamage = reflected;
-            msg.Attacker.Hp = Math.Max(0, msg.Attacker.Hp - reflected);
+            msg.Attacker.ApplyDirectDamage(reflected);
 
             msg.Logs.Add(new BattleTurnLogDto(
                 Round: msg.Round,

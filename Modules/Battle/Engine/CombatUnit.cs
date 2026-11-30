@@ -3,9 +3,10 @@ using LearnBackend.Common.Numeric;
 namespace LearnBackend.Modules.Battle.Engine;
 
 /// <summary>
-/// Thực thể chiến đấu trong trận (Stage 5A):
-/// - Mọi chỉ số (MaxHp, Atk, Def, Speed) được tính động qua NumericStatSheet 5 tầng.
-/// - Quản lý danh sách Buff/Debuff/Shield/CC/Revive đang kích hoạt và tự gỡ modifier khi hết hạn.
+/// Rich Domain Entity đại diện cho 1 đơn vị chiến đấu (Hero hoặc Quái/Boss) — hợp nhất Rich Domain Invariants & Stage 5A:
+/// - Khóa Hp & TurnCounter bằng private set để bảo toàn bất biến [0, MaxHp] (ArchitectureTests).
+/// - Mọi chỉ số (MaxHp, Atk, Def, Speed) tính động qua NumericStatSheet 5 tầng.
+/// - Quản lý danh sách Buff/Debuff/Shield/CC/Revive và tự gỡ modifier khi hết hạn.
 /// </summary>
 public sealed class CombatUnit
 {
@@ -20,6 +21,42 @@ public sealed class CombatUnit
     {
         _stats = stats;
         _stats.StatChanged += OnStatChanged;
+        Hp = _stats.MaxHp;
+    }
+
+    public CombatUnit(
+        string id,
+        string name,
+        string side,
+        NumericStatSheet stats,
+        IReadOnlyList<string> skillIds,
+        int? initialHp = null) : this(stats)
+    {
+        Id = id;
+        Name = name;
+        Side = side;
+        Hp = Math.Clamp(initialHp ?? stats.MaxHp, 0, stats.MaxHp);
+        SkillIds = skillIds;
+    }
+
+    public CombatUnit(
+        string id,
+        string name,
+        string side,
+        int maxHp,
+        int initialHp,
+        int atk,
+        int def,
+        int speed,
+        IReadOnlyList<string> skillIds)
+        : this(
+            id,
+            name,
+            side,
+            new NumericStatSheet(Math.Max(1, maxHp), Math.Max(1, atk), Math.Max(0, def), Math.Max(1, speed)),
+            skillIds,
+            initialHp)
+    {
     }
 
     public string Id { get; init; } = string.Empty;
@@ -34,7 +71,7 @@ public sealed class CombatUnit
         init => _stats.SetBase(StatType.MaxHp, value);
     }
 
-    public int Hp { get; set; }
+    public int Hp { get; private set; }
 
     public int Atk
     {
@@ -54,8 +91,8 @@ public sealed class CombatUnit
         init => _stats.SetBase(StatType.Speed, value);
     }
 
-    public List<string> SkillIds { get; init; } = [];
-    public int TurnCounter { get; set; }
+    public IReadOnlyList<string> SkillIds { get; init; } = [];
+    public int TurnCounter { get; private set; }
 
     public IReadOnlyList<CombatBuff> Buffs => _buffs;
 
@@ -73,6 +110,44 @@ public sealed class CombatUnit
     public bool HasBuff(string buffId) => _buffs.Any(b =>
         b.RemainingDuration > 0 &&
         string.Equals(b.BuffId, buffId, StringComparison.OrdinalIgnoreCase));
+
+    public int TakeDamage(int rawPower)
+    {
+        var mitigation = 100.0 / (100.0 + Math.Max(0, Def));
+        var finalDamage = Math.Max(1, (int)Math.Round(Math.Max(1, rawPower) * mitigation));
+        return ApplyDirectDamage(finalDamage);
+    }
+
+    public int ApplyDirectDamage(int damage)
+    {
+        var safeDamage = Math.Max(0, damage);
+        Hp = Math.Max(0, Hp - safeDamage);
+        return safeDamage;
+    }
+
+    public int Heal(int amount)
+    {
+        if (!IsAlive) return 0;
+        var safeAmount = Math.Max(1, amount);
+        var before = Hp;
+        Hp = Math.Min(MaxHp, Hp + safeAmount);
+        return Hp - before;
+    }
+
+    public int ReviveToHp(int targetHp)
+    {
+        var clamped = Math.Clamp(targetHp, 1, MaxHp);
+        Hp = clamped;
+        return clamped;
+    }
+
+    public string AdvanceTurnAndSelectSkill()
+    {
+        TurnCounter++;
+        if (SkillIds.Count == 0) return "basic_attack";
+        if (SkillIds.Count == 1 || IsSilenced) return SkillIds[0];
+        return (TurnCounter % 2 == 0) ? SkillIds[1] : SkillIds[0];
+    }
 
     public void ApplyBuff(CombatBuff incoming)
     {

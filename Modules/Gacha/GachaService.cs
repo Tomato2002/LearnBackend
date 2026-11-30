@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
-using System.Security.Cryptography;
+using System.Text.Json;
 using LearnBackend.Common.Events;
 using LearnBackend.Common.Exceptions;
-using LearnBackend.Hubs;
+using LearnBackend.Infrastructure.Outbox;
 using LearnBackend.Infrastructure.Persistence;
 using LearnBackend.Modules.Gacha.Entities;
 using LearnBackend.Modules.Hero.Entities;
@@ -56,8 +56,7 @@ public sealed record GachaPullResponse(
 public sealed class GachaService(
     GameDbContext db,
     MasterDataStore masterData,
-    IGameEventBus eventBus,
-    IGameRealtimeBroadcaster broadcaster)
+    IGameEventBus eventBus)
 {
     public async Task<List<BannerStatusDto>> GetBannersAsync(Guid playerId, CancellationToken ct)
     {
@@ -104,35 +103,18 @@ public sealed class GachaService(
         var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
             ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
 
-        if (player.Gems < totalCost)
-        {
-            throw new GameException("INSUFFICIENT_GEMS", $"Cần {totalCost} Gems để quay {request.Count} lần (hiện có {player.Gems}).");
-        }
-
-        player.Gems -= totalCost;
-        db.CurrencyLedgers.Add(new CurrencyLedger
-        {
-            PlayerId = playerId,
-            CurrencyType = "Gems",
-            Delta = -totalCost,
-            BalanceAfter = player.Gems,
-            Reason = "GachaPull",
-            ReferenceId = $"{banner.Id}x{request.Count}",
-            CreatedAtUtc = nowUtc
-        });
+        db.CurrencyLedgers.Add(player.SpendGems(
+            totalCost,
+            reason: "GachaPull",
+            nowUtc: nowUtc,
+            referenceId: $"{banner.Id}x{request.Count}"));
 
         var pityState = await db.PlayerGachaPities
             .FirstOrDefaultAsync(p => p.PlayerId == playerId && p.BannerId == banner.Id, ct);
 
         if (pityState is null)
         {
-            pityState = new PlayerGachaPity
-            {
-                PlayerId = playerId,
-                BannerId = banner.Id,
-                PityCounter = 0,
-                TotalPulls = 0
-            };
+            pityState = PlayerGachaPity.Create(playerId, banner.Id);
             db.PlayerGachaPities.Add(pityState);
         }
 
@@ -142,14 +124,12 @@ public sealed class GachaService(
             .ToListAsync(ct))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
         var results = new List<GachaPullItemDto>(request.Count);
 
         for (var i = 0; i < request.Count; i++)
         {
-            var outcome = GachaRoller.RollSingle(banner, pityState.PityCounter, rng);
-            pityState.PityCounter = outcome.NewPityCounter;
-            pityState.TotalPulls += 1;
+            var outcome = GachaRoller.RollSingleCrypto(banner, pityState.PityCounter);
+            pityState.ApplyRollOutcome(outcome);
 
             var heroCfg = masterData.Heroes[outcome.HeroTemplateId];
             var isNew = ownedHeroIds.Add(outcome.HeroTemplateId);
@@ -198,21 +178,24 @@ public sealed class GachaService(
                 compensation));
         }
 
-        await db.SaveChangesAsync(ct);
+        // Ghi loa thông báo 5★ vào bảng OutboxMessages TRONG CÙNG DB TRANSACTION (Transactional Outbox Pattern)
+        foreach (var fiveStar in results.Where(r => r.Rarity == 5))
+        {
+            db.OutboxMessages.Add(new OutboxMessage
+            {
+                Id = Guid.NewGuid(),
+                Type = "BroadcastAnnouncement",
+                PayloadJson = JsonSerializer.Serialize(new BroadcastAnnouncementPayload(
+                    "GACHA_5STAR",
+                    $"🌟 {player.Nickname} vừa triệu hồi thành công 5★ {fiveStar.HeroName}!")),
+                OccurredAtUtc = nowUtc
+            });
+        }
 
         // Phát sự kiện nội bộ -> Module Quest tự lắng nghe cộng tiến độ (cùng Transaction!)
         await eventBus.PublishAsync(new GachaSummonedEvent(playerId, banner.Id, request.Count, nowUtc), ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-
-        // Phát loa toàn server qua SignalR cho mỗi tướng 5★ vừa nổ!
-        foreach (var fiveStar in results.Where(r => r.Rarity == 5))
-        {
-            await broadcaster.BroadcastAnnouncementAsync(
-                "GACHA_5STAR",
-                $"🌟 {player.Nickname} vừa triệu hồi thành công 5★ {fiveStar.HeroName}!",
-                ct);
-        }
 
         return new GachaPullResponse(
             banner.Id,

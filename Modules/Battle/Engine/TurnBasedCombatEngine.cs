@@ -10,11 +10,11 @@ public sealed record BattleSimulationResult(
     List<BattleTurnLogDto> Logs);
 
 /// <summary>
-/// Bộ mô phỏng chiến đấu theo lượt tất định v2 (Stage 5A - Deterministic Turn-Based Combat Engine):
+/// Bộ mô phỏng chiến đấu theo lượt tất định v2 (Stage 5A + Rich Domain):
 /// - Cùng Đội hình + Quái + Seed -> luôn cho ra kết quả giống nhau 100%.
 /// - Lượt đánh sắp xếp theo Speed động từ NumericStatSheet (Buff/Debuff Speed có hiệu lực ngay vòng kế tiếp).
 /// - Mọi giai đoạn (BeforeTurn, Damage, BeforeDeath) đều chạy qua Hookable CombatPipelines.
-/// - Mọi Skill đều chạy qua LuaSkillRunner (MoonSharp Sandbox + VM Object Pool).
+/// - Mọi Skill đều chạy qua LuaSkillRunner (ISkillScriptProvider + MoonSharp Sandbox + VM Object Pool).
 /// </summary>
 public sealed class TurnBasedCombatEngine(
     LuaSkillRunner luaSkillRunner,
@@ -70,10 +70,8 @@ public sealed class TurnBasedCombatEngine(
                 var target = opponents.FirstOrDefault(static o => o.IsAlive);
                 if (target is null) break;
 
-                actor.TurnCounter++;
-
-                // 2. Chọn kỹ năng (nếu dính Silence thì bị ép dùng đòn cơ bản, không thể tung tuyệt chiêu)
-                var skillId = SelectSkill(actor);
+                // 2. Tăng lượt & chọn kỹ năng qua Rich Domain CombatUnit (tự xét Silence)
+                var skillId = actor.AdvanceTurnAndSelectSkill();
 
                 var ctx = new LuaBattleContext(
                     round: round,
@@ -113,13 +111,5 @@ public sealed class TurnBasedCombatEngine(
             .ToList();
 
         return new BattleSimulationResult(isVictory, round, seed, summaries, logs);
-    }
-
-    private static string SelectSkill(CombatUnit actor)
-    {
-        if (actor.SkillIds.Count == 0) return "basic_attack";
-        if (actor.SkillIds.Count == 1 || actor.IsSilenced) return actor.SkillIds[0];
-
-        return (actor.TurnCounter % 2 == 0) ? actor.SkillIds[1] : actor.SkillIds[0];
     }
 }

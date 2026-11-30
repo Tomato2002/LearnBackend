@@ -1,8 +1,5 @@
-using LearnBackend.Common.Numeric;
 using LearnBackend.Modules.Battle.DTOs;
 using LearnBackend.Modules.Battle.Engine;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.FileProviders;
 
 namespace LearnBackend.Tests;
 
@@ -14,17 +11,8 @@ public class CombatPipelineAndBuffTests
         var pipelines = CombatPipelines.CreateDefault();
         var logs = new List<BattleTurnLogDto>();
 
-        var attacker = new CombatUnit
-        {
-            Id = "e1", Name = "Wolf", Side = "Enemy",
-            MaxHp = 500, Hp = 500, Atk = 150, Def = 0, Speed = 100
-        };
-
-        var defender = new CombatUnit
-        {
-            Id = "h1", Name = "Arthur", Side = "Hero",
-            MaxHp = 1000, Hp = 1000, Atk = 120, Def = 100, Speed = 100 // Def 100 -> 50% mitigation
-        };
+        var attacker = new CombatUnit("e1", "Wolf", "Enemy", maxHp: 500, initialHp: 500, atk: 150, def: 0, speed: 100, []);
+        var defender = new CombatUnit("h1", "Arthur", "Hero", maxHp: 1000, initialHp: 1000, atk: 120, def: 100, speed: 100, []); // Def 100 -> 50% mitigation
 
         // Gắn Khiên 60 HP và Phản đòn 20% (2000 bp)
         defender.ApplyBuff(new CombatBuff
@@ -66,8 +54,8 @@ public class CombatPipelineAndBuffTests
         var pipelines = CombatPipelines.CreateDefault();
         var logs = new List<BattleTurnLogDto>();
 
-        var boss = new CombatUnit { Id = "b1", Name = "Dragon", Side = "Enemy", MaxHp = 2000, Hp = 2000, Atk = 500, Def = 50, Speed = 100 };
-        var ignis = new CombatUnit { Id = "h1", Name = "Ignis", Side = "Hero", MaxHp = 1000, Hp = 120, Atk = 200, Def = 0, Speed = 120 };
+        var boss = new CombatUnit("b1", "Dragon", "Enemy", maxHp: 2000, initialHp: 2000, atk: 500, def: 50, speed: 100, []);
+        var ignis = new CombatUnit("h1", "Ignis", "Hero", maxHp: 1000, initialHp: 120, atk: 200, def: 0, speed: 120, []);
 
         ignis.ApplyBuff(new CombatBuff
         {
@@ -96,15 +84,11 @@ public class CombatPipelineAndBuffTests
     public void TurnBasedCombatEngine_HandlesStunSilenceBurnAndBuffExpirationCorrectly()
     {
         var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-        var runner = new LuaSkillRunner(new StubEnv(repoRoot));
+        var scriptsDir = Path.Combine(repoRoot, "Data", "Scripts", "Skills");
+        var runner = new LuaSkillRunner(new DirectorySkillScriptProvider(scriptsDir));
         var engine = new TurnBasedCombatEngine(runner);
 
-        var hero = new CombatUnit
-        {
-            Id = "h1", Name = "Arthur", Side = "Hero",
-            MaxHp = 1500, Hp = 1500, Atk = 180, Def = 100, Speed = 110,
-            SkillIds = ["skill_slash", "skill_holy_shield"]
-        };
+        var hero = new CombatUnit("h1", "Arthur", "Hero", maxHp: 1500, initialHp: 1500, atk: 180, def: 100, speed: 110, ["skill_slash", "skill_holy_shield"]);
         // Khoá tuyệt chiêu (Silence) trong 2 vòng đầu -> Lượt 2 của Arthur phải dùng skill_slash thay vì skill_holy_shield!
         hero.ApplyBuff(new CombatBuff
         {
@@ -115,12 +99,7 @@ public class CombatPipelineAndBuffTests
             RemainingDuration = 2
         });
 
-        var enemy = new CombatUnit
-        {
-            Id = "e1", Name = "Ogre", Side = "Enemy",
-            MaxHp = 1200, Hp = 1200, Atk = 100, Def = 40, Speed = 90,
-            SkillIds = ["enemy_bite"]
-        };
+        var enemy = new CombatUnit("e1", "Ogre", "Enemy", maxHp: 1200, initialHp: 1200, atk: 100, def: 40, speed: 90, ["enemy_bite"]);
         // Làm choáng Ogre 1 lượt + Đốt 50 DMG mỗi lượt trong 2 lượt
         enemy.ApplyBuff(new CombatBuff
         {
@@ -156,13 +135,16 @@ public class CombatPipelineAndBuffTests
         Assert.Contains(result.Logs, l => l.ActorName == "Arthur" && l.SkillId == "skill_holy_shield" && l.ActionType == "Buff");
     }
 
-    private sealed class StubEnv(string root) : IWebHostEnvironment
+    private sealed class DirectorySkillScriptProvider(string scriptsDir) : ISkillScriptProvider
     {
-        public string ApplicationName { get; set; } = "LearnBackend.Tests";
-        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
-        public string WebRootPath { get; set; } = root;
-        public string EnvironmentName { get; set; } = "Development";
-        public string ContentRootPath { get; set; } = root;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public IReadOnlyDictionary<string, string> LoadAllScripts()
+        {
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Directory.GetFiles(scriptsDir, "*.lua"))
+            {
+                dict[Path.GetFileNameWithoutExtension(file)] = File.ReadAllText(file);
+            }
+            return dict;
+        }
     }
 }

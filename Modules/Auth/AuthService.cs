@@ -1,22 +1,26 @@
 using System.Net;
+using LearnBackend.Common.Events;
 using LearnBackend.Common.Exceptions;
 using LearnBackend.Infrastructure.Persistence;
 using LearnBackend.Infrastructure.Security;
 using LearnBackend.Modules.Auth.DTOs;
 using LearnBackend.Modules.Auth.Entities;
-using LearnBackend.Modules.Hero.Entities;
-using LearnBackend.Modules.Inventory.Entities;
 using LearnBackend.Modules.MasterData;
 using LearnBackend.Modules.Player.Entities;
+using LearnBackend.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace LearnBackend.Modules.Auth;
 
+/// <summary>
+/// Module Auth độc lập 100% — hỗ trợ Username/Password, Guest DeviceId Login, Account Linking và RBAC Role.
+/// </summary>
 public sealed class AuthService(
     GameDbContext db,
     PasswordHasher passwordHasher,
     JwtTokenGenerator jwtTokenGenerator,
-    MasterDataStore masterData)
+    MasterDataStore masterData,
+    IGameEventBus eventBus)
 {
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
@@ -28,14 +32,14 @@ public sealed class AuthService(
             .AnyAsync(u => u.NormalizedUsername == normalizedUsername, ct);
         if (usernameTaken)
         {
-            throw new GameException("DUPLICATE_USERNAME", "Tên đăng nhập đã tồn tại.", HttpStatusCode.Conflict);
+            throw new GameException(GameErrorCodes.DuplicateUsername, "Tên đăng nhập đã tồn tại.", HttpStatusCode.Conflict);
         }
 
         var nicknameTaken = await db.Players
             .AnyAsync(p => p.Nickname == nickname, ct);
         if (nicknameTaken)
         {
-            throw new GameException("DUPLICATE_NICKNAME", "Tên nhân vật đã có người sử dụng.", HttpStatusCode.Conflict);
+            throw new GameException(GameErrorCodes.DuplicateNickname, "Tên nhân vật đã có người sử dụng.", HttpStatusCode.Conflict);
         }
 
         var nowUtc = DateTime.UtcNow;
@@ -49,96 +53,145 @@ public sealed class AuthService(
             Username = username,
             NormalizedUsername = normalizedUsername,
             PasswordHash = passwordHasher.Hash(request.Password),
+            Role = "Player",
             CreatedAtUtc = nowUtc,
             LastLoginAtUtc = nowUtc
         };
 
-        var player = new PlayerProfile
-        {
-            Id = Guid.NewGuid(),
-            UserAccountId = account.Id,
-            Nickname = nickname,
-            Level = 1,
-            Exp = 0,
-            Gold = rules.StarterGold,
-            Gems = rules.StarterGems,
-            StoredStamina = rules.GetMaxStaminaForLevel(1),
-            LastStaminaUpdatedAtUtc = nowUtc,
-            CreatedAtUtc = nowUtc
-        };
+        var (player, starterLedgers) = PlayerProfile.CreateNew(account.Id, nickname, rules, nowUtc);
 
         db.UserAccounts.Add(account);
         db.Players.Add(player);
+        db.CurrencyLedgers.AddRange(starterLedgers);
 
-        db.CurrencyLedgers.AddRange(
-            new CurrencyLedger
-            {
-                PlayerId = player.Id,
-                CurrencyType = "Gold",
-                Delta = rules.StarterGold,
-                BalanceAfter = player.Gold,
-                Reason = "StarterBonus",
-                CreatedAtUtc = nowUtc
-            },
-            new CurrencyLedger
-            {
-                PlayerId = player.Id,
-                CurrencyType = "Gems",
-                Delta = rules.StarterGems,
-                BalanceAfter = player.Gems,
-                Reason = "StarterBonus",
-                CreatedAtUtc = nowUtc
-            });
-
-        // Tặng đội hình tân thủ (3 Hero ra trận) + nguyên liệu + 1 vũ khí mẫu
-        db.PlayerHeroes.AddRange(
-            new PlayerHero
-            {
-                Id = Guid.NewGuid(),
-                PlayerId = player.Id,
-                HeroTemplateId = "hero_arthur",
-                Level = 1,
-                TeamSlot = 1,
-                AcquiredAtUtc = nowUtc
-            },
-            new PlayerHero
-            {
-                Id = Guid.NewGuid(),
-                PlayerId = player.Id,
-                HeroTemplateId = "hero_lyra",
-                Level = 1,
-                TeamSlot = 2,
-                AcquiredAtUtc = nowUtc
-            },
-            new PlayerHero
-            {
-                Id = Guid.NewGuid(),
-                PlayerId = player.Id,
-                HeroTemplateId = "hero_ignis",
-                Level = 1,
-                TeamSlot = 3,
-                AcquiredAtUtc = nowUtc
-            });
-
-        db.InventoryItems.AddRange(
-            new InventoryItem { PlayerId = player.Id, ItemId = "potion_exp_small", Quantity = 5 },
-            new InventoryItem { PlayerId = player.Id, ItemId = "stone_enhance", Quantity = 5 });
-
-        if (masterData.Items.TryGetValue("sword_iron", out var starterSword))
+        var (rawRefresh, refreshHash, refreshExpiresAtUtc) = jwtTokenGenerator.GenerateRefreshToken();
+        db.RefreshTokens.Add(new RefreshToken
         {
-            db.Equipments.Add(new EquipmentInstance
+            Id = Guid.NewGuid(),
+            UserAccountId = account.Id,
+            TokenHash = refreshHash,
+            CreatedAtUtc = nowUtc,
+            ExpiresAtUtc = refreshExpiresAtUtc
+        });
+
+        await eventBus.PublishAsync(new PlayerRegisteredEvent(player.Id, nowUtc), ct);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username!, account.Role);
+        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname, account.Role, account.IsGuest);
+    }
+
+    /// <summary>
+    /// Đăng nhập nhanh bằng DeviceId (học từ heroiclabs/nakama):
+    /// Nếu thiết bị chưa có tài khoản -> tự tạo Guest Account + Player + Starter Pack trong 1 Transaction!
+    /// </summary>
+    public async Task<AuthResponse> GuestLoginAsync(GuestLoginRequest request, CancellationToken ct)
+    {
+        var deviceId = request.DeviceId.Trim();
+        var nowUtc = DateTime.UtcNow;
+
+        var existingAccount = await db.UserAccounts
+            .FirstOrDefaultAsync(u => u.DeviceId == deviceId, ct);
+
+        if (existingAccount is not null)
+        {
+            var existingPlayer = await db.Players
+                .FirstOrDefaultAsync(p => p.UserAccountId == existingAccount.Id, ct)
+                ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy hồ sơ người chơi.", HttpStatusCode.NotFound);
+
+            existingAccount.LastLoginAtUtc = nowUtc;
+            var (rawRef, refHash, refExp) = jwtTokenGenerator.GenerateRefreshToken();
+            db.RefreshTokens.Add(new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                PlayerId = player.Id,
-                TemplateId = starterSword.Id,
-                EnhanceLevel = 0,
-                BonusAtk = starterSword.BaseAtkBonus,
-                BonusHp = starterSword.BaseHpBonus,
-                BonusDef = starterSword.BaseDefBonus,
-                EquippedHeroId = null,
-                CreatedAtUtc = nowUtc
+                UserAccountId = existingAccount.Id,
+                TokenHash = refHash,
+                CreatedAtUtc = nowUtc,
+                ExpiresAtUtc = refExp
             });
+
+            await db.SaveChangesAsync(ct);
+
+            var identity = existingAccount.Username ?? $"guest:{deviceId[..Math.Min(8, deviceId.Length)]}";
+            var (tok, exp) = jwtTokenGenerator.GenerateAccessToken(existingAccount.Id, existingPlayer.Id, identity, existingAccount.Role);
+            return new AuthResponse(tok, exp, rawRef, refExp, existingPlayer.Id, existingPlayer.Nickname, existingAccount.Role, existingAccount.IsGuest);
         }
+
+        var nickname = string.IsNullOrWhiteSpace(request.Nickname)
+            ? $"Guest_{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}"
+            : request.Nickname.Trim();
+
+        if (await db.Players.AnyAsync(p => p.Nickname == nickname, ct))
+        {
+            nickname = $"{nickname}_{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var account = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            DeviceId = deviceId,
+            Role = "Player",
+            CreatedAtUtc = nowUtc,
+            LastLoginAtUtc = nowUtc
+        };
+
+        var (player, starterLedgers) = PlayerProfile.CreateNew(account.Id, nickname, masterData.GameRules, nowUtc);
+        db.UserAccounts.Add(account);
+        db.Players.Add(player);
+        db.CurrencyLedgers.AddRange(starterLedgers);
+
+        var (rawRefresh, refreshHash, refreshExpiresAtUtc) = jwtTokenGenerator.GenerateRefreshToken();
+        db.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserAccountId = account.Id,
+            TokenHash = refreshHash,
+            CreatedAtUtc = nowUtc,
+            ExpiresAtUtc = refreshExpiresAtUtc
+        });
+
+        await eventBus.PublishAsync(new PlayerRegisteredEvent(player.Id, nowUtc), ct);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, $"guest:{deviceId[..Math.Min(8, deviceId.Length)]}", account.Role);
+        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname, account.Role, account.IsGuest);
+    }
+
+    /// <summary>
+    /// Liên kết tài khoản Guest hiện tại với Username + Password để đồng bộ đa thiết bị (giữ nguyên toàn bộ Hero/Vàng/Gems).
+    /// </summary>
+    public async Task<AuthResponse> LinkGuestAccountAsync(Guid playerId, LinkAccountRequest request, CancellationToken ct)
+    {
+        var username = request.Username.Trim();
+        var normalizedUsername = username.ToUpperInvariant();
+
+        var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
+            ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
+
+        var account = await db.UserAccounts.FirstOrDefaultAsync(u => u.Id == player.UserAccountId, ct)
+            ?? throw new GameException("ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản.", HttpStatusCode.NotFound);
+
+        if (!account.IsGuest)
+        {
+            throw new GameException("ALREADY_LINKED", "Tài khoản này đã được liên kết Username rồi.");
+        }
+
+        var usernameTaken = await db.UserAccounts.AnyAsync(u => u.NormalizedUsername == normalizedUsername, ct);
+        if (usernameTaken)
+        {
+            throw new GameException(GameErrorCodes.DuplicateUsername, "Tên đăng nhập đã tồn tại.", HttpStatusCode.Conflict);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        account.Username = username;
+        account.NormalizedUsername = normalizedUsername;
+        account.PasswordHash = passwordHasher.Hash(request.Password);
 
         var (rawRefresh, refreshHash, refreshExpiresAtUtc) = jwtTokenGenerator.GenerateRefreshToken();
         db.RefreshTokens.Add(new RefreshToken
@@ -151,10 +204,9 @@ public sealed class AuthService(
         });
 
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
 
-        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username);
-        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname);
+        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username, account.Role);
+        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname, account.Role, account.IsGuest);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct)
@@ -164,10 +216,10 @@ public sealed class AuthService(
         var account = await db.UserAccounts
             .FirstOrDefaultAsync(u => u.NormalizedUsername == normalizedUsername, ct);
 
-        if (account is null || !passwordHasher.Verify(request.Password, account.PasswordHash))
+        if (account is null || string.IsNullOrEmpty(account.PasswordHash) || !passwordHasher.Verify(request.Password, account.PasswordHash))
         {
             throw new GameException(
-                "INVALID_CREDENTIALS",
+                GameErrorCodes.InvalidCredentials,
                 "Sai tên đăng nhập hoặc mật khẩu.",
                 HttpStatusCode.Unauthorized);
         }
@@ -191,13 +243,10 @@ public sealed class AuthService(
 
         await db.SaveChangesAsync(ct);
 
-        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username);
-        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname);
+        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username!, account.Role);
+        return new AuthResponse(accessToken, accessExpiresAtUtc, rawRefresh, refreshExpiresAtUtc, player.Id, player.Nickname, account.Role, account.IsGuest);
     }
 
-    /// <summary>
-    /// Refresh Token Rotation: đổi Refresh Token cũ lấy cặp (AccessToken + RefreshToken) mới và vô hiệu hóa token cũ.
-    /// </summary>
     public async Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken ct)
     {
         var tokenHash = JwtTokenGenerator.HashToken(request.RefreshToken.Trim());
@@ -207,7 +256,7 @@ public sealed class AuthService(
         if (existing is null || !existing.IsActive)
         {
             throw new GameException(
-                "INVALID_REFRESH_TOKEN",
+                GameErrorCodes.InvalidRefreshToken,
                 "Refresh token không hợp lệ, đã hết hạn hoặc đã bị thu hồi.",
                 HttpStatusCode.Unauthorized);
         }
@@ -223,7 +272,6 @@ public sealed class AuthService(
         var nowUtc = DateTime.UtcNow;
         var (newRawRefresh, newRefreshHash, newRefreshExpiresAtUtc) = jwtTokenGenerator.GenerateRefreshToken();
 
-        // Thu hồi token cũ và ghi vết token thay thế (Rotation)
         existing.RevokedAtUtc = nowUtc;
         existing.ReplacedByTokenHash = newRefreshHash;
 
@@ -238,13 +286,11 @@ public sealed class AuthService(
 
         await db.SaveChangesAsync(ct);
 
-        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, account.Username);
-        return new AuthResponse(accessToken, accessExpiresAtUtc, newRawRefresh, newRefreshExpiresAtUtc, player.Id, player.Nickname);
+        var identity = account.Username ?? $"guest:{account.Id:N}";
+        var (accessToken, accessExpiresAtUtc) = jwtTokenGenerator.GenerateAccessToken(account.Id, player.Id, identity, account.Role);
+        return new AuthResponse(accessToken, accessExpiresAtUtc, newRawRefresh, newRefreshExpiresAtUtc, player.Id, player.Nickname, account.Role, account.IsGuest);
     }
 
-    /// <summary>
-    /// Thu hồi Refresh Token khi người chơi đăng xuất.
-    /// </summary>
     public async Task LogoutAsync(RefreshTokenRequest request, CancellationToken ct)
     {
         var tokenHash = JwtTokenGenerator.HashToken(request.RefreshToken.Trim());

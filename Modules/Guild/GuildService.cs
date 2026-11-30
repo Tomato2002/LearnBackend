@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.Json;
 using LearnBackend.Common.Exceptions;
-using LearnBackend.Hubs;
+using LearnBackend.Infrastructure.Outbox;
 using LearnBackend.Infrastructure.Persistence;
 using LearnBackend.Modules.Battle.DTOs;
 using LearnBackend.Modules.Battle.Engine;
@@ -61,8 +62,7 @@ public sealed record AttackGuildBossResponse(
 public sealed class GuildService(
     GameDbContext db,
     MasterDataStore masterData,
-    TurnBasedCombatEngine combatEngine,
-    IGameRealtimeBroadcaster broadcaster)
+    TurnBasedCombatEngine combatEngine)
 {
     private const int BossAttackStaminaCost = 10;
     private const long ParticipationGold = 100;
@@ -210,100 +210,74 @@ public sealed class GuildService(
             var player = await db.Players.FirstOrDefaultAsync(p => p.Id == playerId, ct)
                 ?? throw new GameException("PLAYER_NOT_FOUND", "Không tìm thấy người chơi.", HttpStatusCode.NotFound);
 
-            // Trừ 10 Stamina
-            var maxStamina = rules.GetMaxStaminaForLevel(player.Level);
-            var stamina = StaminaCalculator.Calculate(
-                player.StoredStamina,
-                player.LastStaminaUpdatedAtUtc,
-                maxStamina,
-                rules.StaminaRegenIntervalSeconds,
-                nowUtc);
-
-            if (stamina.CurrentStamina < BossAttackStaminaCost)
-                throw new GameException("INSUFFICIENT_STAMINA", $"Cần {BossAttackStaminaCost} thể lực để đánh Guild Boss.");
-
-            var wasFull = stamina.CurrentStamina >= maxStamina;
-            player.StoredStamina = stamina.CurrentStamina - BossAttackStaminaCost;
-            player.LastStaminaUpdatedAtUtc = wasFull && player.StoredStamina < maxStamina
-                ? nowUtc
-                : stamina.UpdatedTimestampUtc;
+            // Trừ 10 Stamina qua Rich Domain PlayerProfile
+            player.SpendStamina(BossAttackStaminaCost, rules, nowUtc);
 
             // Mô phỏng đội hình đánh Guild Boss bằng Lua Skills
             var heroUnits = await BuildTeamUnitsAsync(playerId, ct);
             if (heroUnits.Count == 0)
                 throw new GameException("EMPTY_TEAM", "Đội hình ra trận đang trống.");
 
-            var bossUnit = new CombatUnit
-            {
-                Id = $"guild_boss_{guild.BossLevel}",
-                Name = guild.BossName,
-                Side = "Enemy",
-                MaxHp = guild.BossMaxHp,
-                Hp = guild.BossCurrentHp,
-                Atk = 140 + guild.BossLevel * 25,
-                Def = 60 + guild.BossLevel * 10,
-                Speed = 100,
-                SkillIds = ["enemy_bite", "skill_fireball"]
-            };
+            var bossUnit = new CombatUnit(
+                id: $"guild_boss_{guild.BossLevel}",
+                name: guild.BossName,
+                side: "Enemy",
+                maxHp: guild.BossMaxHp,
+                initialHp: guild.BossCurrentHp,
+                atk: 140 + guild.BossLevel * 25,
+                def: 60 + guild.BossLevel * 10,
+                speed: 100,
+                skillIds: ["enemy_bite", "skill_fireball"]);
 
             var seed = RandomNumberGenerator.GetInt32(100_000, int.MaxValue);
             var sim = combatEngine.Simulate(heroUnits, [bossUnit], seed);
 
             var damageDealt = Math.Max(1, guild.BossCurrentHp - bossUnit.Hp);
             guild.BossCurrentHp = Math.Max(0, guild.BossCurrentHp - damageDealt);
-            guild.BossVersion += 1; // Tăng version để kích hoạt kiểm tra Optimistic Concurrency!
+            guild.BossVersion += 1;
             membership.TotalBossDamage += damageDealt;
 
             var killedBoss = guild.BossCurrentHp == 0;
             var totalGold = ParticipationGold + (killedBoss ? LastHitBonusGold : 0);
             var bonusGems = killedBoss ? LastHitBonusGems : 0;
 
-            player.Gold += totalGold;
-            db.CurrencyLedgers.Add(new CurrencyLedger
-            {
-                PlayerId = playerId,
-                CurrencyType = "Gold",
-                Delta = totalGold,
-                BalanceAfter = player.Gold,
-                Reason = killedBoss ? "GuildBossLastHit" : "GuildBossAttack",
-                ReferenceId = $"{guild.Name}:Lv{guild.BossLevel}",
-                CreatedAtUtc = nowUtc
-            });
+            var bossRef = $"{guild.Name}:Lv{guild.BossLevel}";
+            db.CurrencyLedgers.Add(player.CreditGold(
+                totalGold,
+                reason: killedBoss ? "GuildBossLastHit" : "GuildBossAttack",
+                nowUtc: nowUtc,
+                referenceId: bossRef));
 
             var defeatedBossName = guild.BossName;
             if (killedBoss)
             {
-                player.Gems += bonusGems;
-                db.CurrencyLedgers.Add(new CurrencyLedger
-                {
-                    PlayerId = playerId,
-                    CurrencyType = "Gems",
-                    Delta = bonusGems,
-                    BalanceAfter = player.Gems,
-                    Reason = "GuildBossLastHit",
-                    ReferenceId = $"{guild.Name}:Lv{guild.BossLevel}",
-                    CreatedAtUtc = nowUtc
-                });
+                db.CurrencyLedgers.Add(player.CreditGems(
+                    bonusGems,
+                    reason: "GuildBossLastHit",
+                    nowUtc: nowUtc,
+                    referenceId: bossRef));
 
-                // Hồi sinh Guild Boss cấp tiếp theo mạnh hơn!
                 guild.BossLevel += 1;
                 guild.BossMaxHp = 5000 + (guild.BossLevel - 1) * 3500;
                 guild.BossCurrentHp = guild.BossMaxHp;
                 guild.BossName = $"Hắc Long Cổ Đại (Guild Boss Lv.{guild.BossLevel})";
+
+                // Transactional Outbox: lưu sự kiện phát loa trong cùng Transaction với Last Hit
+                db.OutboxMessages.Add(new OutboxMessage
+                {
+                    Id = Guid.NewGuid(),
+                    Type = "BroadcastAnnouncement",
+                    PayloadJson = JsonSerializer.Serialize(new BroadcastAnnouncementPayload(
+                        "GUILD_BOSS_KILL",
+                        $"🔥 {player.Nickname} (Bang {guild.Name}) vừa kết liễu {defeatedBossName} và nhận thưởng Last Hit +{bonusGems} Gems!")),
+                    OccurredAtUtc = nowUtc
+                });
             }
 
             try
             {
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
-
-                if (killedBoss)
-                {
-                    await broadcaster.BroadcastAnnouncementAsync(
-                        "GUILD_BOSS_KILL",
-                        $"🔥 {player.Nickname} (Bang {guild.Name}) vừa kết liễu {defeatedBossName} và nhận thưởng Last Hit +{bonusGems} Gems!",
-                        ct);
-                }
 
                 return new AttackGuildBossResponse(
                     DamageDealt: damageDealt,
@@ -351,14 +325,12 @@ public sealed class GuildService(
                 gearByHero.GetValueOrDefault(h.Id) ?? [],
                 masterData.Items);
 
-            units.Add(new CombatUnit(sheet)
-            {
-                Id = h.Id.ToString(),
-                Name = $"{template.Name.Split(' ')[0]} (Lv.{h.Level})",
-                Side = "Hero",
-                Hp = sheet.MaxHp,
-                SkillIds = [.. template.SkillIds]
-            });
+            units.Add(new CombatUnit(
+                id: h.Id.ToString(),
+                name: $"{template.Name.Split(' ')[0]} (Lv.{h.Level})",
+                side: "Hero",
+                stats: sheet,
+                skillIds: [.. template.SkillIds]));
         }
 
         return units;
